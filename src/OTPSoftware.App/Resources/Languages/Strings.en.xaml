@@ -1,0 +1,447 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- ================================================================ -->
+    <!-- WINDOW & HEADER                                                  -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Window_Title">OTP Log Monitor - Realtime Multi-Machine Dashboard</sys:String>
+    <sys:String x:Key="Header_AppTitle">OTP LOG MONITOR</sys:String>
+    <sys:String x:Key="Header_SubtitleDefault">Multi-Machine Parallel Monitoring</sys:String>
+    <sys:String x:Key="Header_SubtitleMachines">Multi-Machine Parallel Monitoring ({0} Machines: {1})</sys:String>
+    <sys:String x:Key="Header_PathsBtn">Paths</sys:String>
+    <sys:String x:Key="Header_PathsTooltip">Show or hide machine log path configuration (OTP / UnLoad / MES)</sys:String>
+    <sys:String x:Key="Header_OtpLabel">OTP:</sys:String>
+    <sys:String x:Key="Header_SelectOtpTooltip">Select OTP_1.log file</sys:String>
+    <sys:String x:Key="Header_UnloadLabel">UnLoad:</sys:String>
+    <sys:String x:Key="Header_SelectUnloadTooltip">Select UnLoad_1.log file</sys:String>
+    <sys:String x:Key="Header_MesLabel">MES:</sys:String>
+    <sys:String x:Key="Header_SelectMesTooltip">Select MES_1.log file</sys:String>
+    <sys:String x:Key="Header_DataTooltip">Load all 15-day history from local database and online machine logs (F5)</sys:String>
+    <sys:String x:Key="Header_DataBtn">Data</sys:String>
+    <sys:String x:Key="Header_LangTooltip">Switch UI language (English / 中文 / Tiếng Việt)</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- 5 KPI CARDS                                                      -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Kpi_TotalUnits">TOTAL UNITS</sys:String>
+    <sys:String x:Key="Kpi_PassOk">PASS (OK)</sys:String>
+    <sys:String x:Key="Kpi_WithinSpec">● Within Optical Spec</sys:String>
+    <sys:String x:Key="Kpi_FailNg">FAIL (NG)</sys:String>
+    <sys:String x:Key="Kpi_RejectedPanels">● Rejected Panels</sys:String>
+    <sys:String x:Key="Kpi_DefectRate">DEFECT RATE</sys:String>
+    <sys:String x:Key="Kpi_FpyPrefix" xml:space="preserve">FPY </sys:String>
+    <sys:String x:Key="Kpi_YieldStatusPrefix" xml:space="preserve">Yield Status: </sys:String>
+    <sys:String x:Key="Kpi_DefectDetails">OTP DEFECT DETAILS</sys:String>
+    <sys:String x:Key="Kpi_NgRateFormat">NG Rate: {0}</sys:String>
+    <sys:String x:Key="Kpi_ShiftTargetFormat">Target: {0:N0} / {1:N0} ({2:F1}%)</sys:String>
+    <sys:String x:Key="Kpi_AlertNormal">Normal</sys:String>
+    <sys:String x:Key="Kpi_AlertWarning">Warning</sys:String>
+    <sys:String x:Key="Kpi_AlertCritical">Critical</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- ALERT BANNER                                                     -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Alert_InspectBtn">Inspect Now</sys:String>
+    <sys:String x:Key="Alert_InspectTooltip">Open MES Details &amp; AOI Defect Map for the latest NG panel</sys:String>
+    <sys:String x:Key="Alert_DismissBtn">Dismiss</sys:String>
+    <sys:String x:Key="Alert_NewDefectTitle">NEW DEFECT ALERT:</sys:String>
+    <sys:String x:Key="Alert_NewDefectDefault">Defect NG detected...</sys:String>
+    <sys:String x:Key="Alert_NewDefectMsgFormat">[{0}] [{1}] PMNT: {2} | Panel: {3} | Error: {4}</sys:String>
+    <sys:String x:Key="Alert_ConsecNgTitleFormat">CONSECUTIVE NG ALARM ({0}x):</sys:String>
+    <sys:String x:Key="Alert_ConsecNgMsgFormat">[{0}] [{1}] PMNT: {2} ({3} consecutive NGs!) | Panel: {4} | Error: {5} — STOP &amp; CHECK JIG!</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- FILTER BAR & ACTION BUTTONS                                      -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Filter_Machine">Machine:</sys:String>
+    <sys:String x:Key="Filter_AllMachines">All Machines</sys:String>
+    <sys:String x:Key="Filter_OnlyMachineFormat">Only {0}</sys:String>
+    <sys:String x:Key="Filter_Status">Status:</sys:String>
+    <sys:String x:Key="Filter_StatusAll">All</sys:String>
+    <sys:String x:Key="Filter_StatusNgShort">NG</sys:String>
+    <sys:String x:Key="Filter_StatusOkShort">OK</sys:String>
+    <sys:String x:Key="Filter_Pmnt">PMNT:</sys:String>
+    <sys:String x:Key="Filter_PmntTooltip">Example: PMNT1012A or 1012 (Filters automatically)</sys:String>
+    <sys:String x:Key="Filter_Panel">Panel:</sys:String>
+    <sys:String x:Key="Filter_PanelTooltip">Partial panel name match, e.g.: TL6869 (Filters automatically)</sys:String>
+    <sys:String x:Key="Filter_PresetShiftBtn">This Shift</sys:String>
+    <sys:String x:Key="Filter_PresetShiftTooltip">Toggle active/inactive RAM filter for current production shift window</sys:String>
+    <sys:String x:Key="Filter_PresetTodayBtn">Today</sys:String>
+    <sys:String x:Key="Filter_PresetTodayTooltip">Toggle active/inactive RAM filter for today (00:00–23:59)</sys:String>
+    <sys:String x:Key="Filter_ClearTooltip">Reset all search filters and active time preset</sys:String>
+    <sys:String x:Key="Filter_ClearBtn">Clear</sys:String>
+    <sys:String x:Key="Filter_AdvancedBtn">More Filters</sys:String>
+    <sys:String x:Key="Filter_AdvancedActiveFormat">More Filters ({0})</sys:String>
+    <sys:String x:Key="Filter_AdvancedTooltip">Show or hide advanced API &amp; defect filters</sys:String>
+    <sys:String x:Key="Filter_ApiResult">API:</sys:String>
+    <sys:String x:Key="Filter_ApiAll">All API</sys:String>
+    <sys:String x:Key="Filter_ApiNg">API NG</sys:String>
+    <sys:String x:Key="Filter_ApiOk">API OK</sys:String>
+    <sys:String x:Key="Filter_ApiEscape">OTP OK + API NG</sys:String>
+    <sys:String x:Key="Filter_ApiAnyNg">Any NG (OTP/API)</sys:String>
+    <sys:String x:Key="Filter_OtpDefect">OTP Error:</sys:String>
+    <sys:String x:Key="Filter_OtpDefectAll">All Errors</sys:String>
+    <sys:String x:Key="Filter_ApiDefectCode">API Code:</sys:String>
+    <sys:String x:Key="Filter_ApiDefectCodeTooltip">Filter by API defect or abnormal code (e.g., MFFFO, MFPTN, P001)</sys:String>
+    <sys:String x:Key="Filter_StartRealtime">Start Real-time</sys:String>
+    <sys:String x:Key="Filter_StopRealtime">Stop Real-time</sys:String>
+    <sys:String x:Key="Filter_ShowingZero">Showing: 0 records</sys:String>
+    <sys:String x:Key="Filter_ShowingFormat">Showing: {0:N0} / {1:N0} records</sys:String>
+    <sys:String x:Key="Filter_ShowingTrimmedFormat">Showing: {0:N0} / {1:N0} in RAM ({2:N0} older trimmed)</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- LOG RECORDS GRID                                                 -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Tab_AutoScroll">Auto-scroll to latest record</sys:String>
+    <sys:String x:Key="Tab_SoundAlert">Play sound on NG defect</sys:String>
+    <sys:String x:Key="Tab_ShowBluCol">Show BLU column</sys:String>
+    <sys:String x:Key="Tab_GridHintPrefix">Double-click cell to copy  •  Right-click for actions  •</sys:String>
+    <sys:String x:Key="Tab_GridHintSuffix">to copy selected rows</sys:String>
+    <sys:String x:Key="Col_Source">Source</sys:String>
+    <sys:String x:Key="Col_Timestamp">Timestamp</sys:String>
+    <sys:String x:Key="Col_PmntCode">PMNT Code</sys:String>
+    <sys:String x:Key="Col_Run">Run</sys:String>
+    <sys:String x:Key="Col_PanelName">Panel Name</sys:String>
+    <sys:String x:Key="Col_BluName">Blu Name</sys:String>
+    <sys:String x:Key="Col_Status">OTP</sys:String>
+    <sys:String x:Key="Col_WorkStation">Workstation</sys:String>
+    <sys:String x:Key="Col_AoiResult">API</sys:String>
+    <sys:String x:Key="Col_TaktTime">Takt Time</sys:String>
+    <sys:String x:Key="Col_MesDetails">MES Details</sys:String>
+    <sys:String x:Key="Col_ViewDetailsTooltip">View MES parameters (OTPDEFECTCODE &amp; OTPDEFECTVALUE) and AOI defect map</sys:String>
+    <sys:String x:Key="Col_ViewDetailsBtn">View Details</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- TAB 2: DEFECT TREND CHART                                        -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Tab_DefectChart">Defect Trend Chart</sys:String>
+    <sys:String x:Key="Chart_Mode">Mode:</sys:String>
+    <sys:String x:Key="Chart_TimelineTooltip">Cumulative Defect Timeline by PMNT</sys:String>
+    <sys:String x:Key="Chart_TimelineBtn">Timeline</sys:String>
+    <sys:String x:Key="Chart_ParetoTooltip">Top 10 Defect Pareto Chart (80/20 Rule)</sys:String>
+    <sys:String x:Key="Chart_ParetoBtn">Pareto 80/20</sys:String>
+    <sys:String x:Key="Chart_HourlyTooltip">Hourly Throughput &amp; NG Rate Trend</sys:String>
+    <sys:String x:Key="Chart_HourlyBtn">Hourly Trend</sys:String>
+    <sys:String x:Key="Chart_SpcTooltip">Optical Parameter Distribution &amp; Process Capability (SPC Histogram &amp; Gaussian Curve)</sys:String>
+    <sys:String x:Key="Chart_SpcBtn">SPC Bell Curve</sys:String>
+    <sys:String x:Key="Chart_SpcParameterLabel">Parameter:</sys:String>
+    <sys:String x:Key="Chart_PmntGroup">PMNT Group:</sys:String>
+    <sys:String x:Key="Chart_GroupAll">All (A / B / Other)</sys:String>
+    <sys:String x:Key="Chart_GroupA">PMNT-A Only</sys:String>
+    <sys:String x:Key="Chart_GroupB">PMNT-B Only</sys:String>
+    <sys:String x:Key="Chart_GroupOther">Other Only</sys:String>
+    <sys:String x:Key="Chart_DefectType">Defect Type:</sys:String>
+    <sys:String x:Key="Chart_DefectAll">All Defects</sys:String>
+    <sys:String x:Key="Chart_DefectXylv">XYLV Only</sys:String>
+    <sys:String x:Key="Chart_DefectPowerOn">POWERON Only</sys:String>
+    <sys:String x:Key="Chart_DefectPowerOff">POWEROFF Only</sys:String>
+    <sys:String x:Key="Chart_DefectFlicker">FLICKER Only</sys:String>
+    <sys:String x:Key="Chart_ConnectLines">Connect lines</sys:String>
+    <sys:String x:Key="Chart_ShowLabels">Show PMNT labels</sys:String>
+    <sys:String x:Key="Chart_Zoom">Zoom:</sys:String>
+    <sys:String x:Key="Chart_ZoomOutTooltip">Zoom out (Or scroll down on chart)</sys:String>
+    <sys:String x:Key="Chart_ZoomInTooltip">Zoom in (Or scroll up on chart)</sys:String>
+    <sys:String x:Key="Chart_FitFrameTooltip">Reset zoom to 100% fit view</sys:String>
+    <sys:String x:Key="Chart_FitFrameBtn">Fit Frame</sys:String>
+    <sys:String x:Key="Chart_InteractionHint">Scroll: Zoom  •  Drag: Pan  •  Click point: Filter PMNT</sys:String>
+    <sys:String x:Key="Chart_NoDataRange">No defect (NG) data in current filter range</sys:String>
+    <sys:String x:Key="Chart_SummaryZero">Total: 0 defects</sys:String>
+    <sys:String x:Key="Chart_SummaryFormat">Total: {0:N0} defects / {1:N0} PMNTs{2}</sys:String>
+    <sys:String x:Key="Chart_SummaryTopFormat" xml:space="preserve"> | Top: {0} ({1:N0} defects)</sys:String>
+    <sys:String x:Key="Chart_ParetoSummaryZero">Defect Pareto: 0 defects</sys:String>
+    <sys:String x:Key="Chart_ParetoSummaryFormat">Defect Pareto: {0:N0} defects across {1} items{2}</sys:String>
+    <sys:String x:Key="Chart_ParetoSummaryTruncatedFormat">Defect Pareto: {0:N0} defects (Top {1} / {2} items){3}</sys:String>
+    <sys:String x:Key="Chart_ParetoCutoffInfoFormat" xml:space="preserve"> | 80% Cutoff: Top {0}</sys:String>
+    <sys:String x:Key="Chart_HourlySummaryZero">Hourly Trend: No units in current shift</sys:String>
+    <sys:String x:Key="Chart_HourlySummaryFormat">Hourly Trend: {0:N0} tested | {1:N0} NG ({2:F2}%) | Peak {3:N0} pcs/hr</sys:String>
+    <sys:String x:Key="Chart_SpcSummaryZero">SPC Distribution: No optical parameter samples in current scope</sys:String>
+    <sys:String x:Key="Chart_SpcSummaryFormat">SPC {0} (Spec: {1}) | N = {2} | μ = {3} | σ = {4} | Cpk = {5}</sys:String>
+    <sys:String x:Key="Chart_AxisCumulativeY">Defect Count (Cumulative)</sys:String>
+    <sys:String x:Key="Chart_AxisTimelineSingleDayFormat">Defect Occurrence Time (Date: {0:yyyy-MM-dd})</sys:String>
+    <sys:String x:Key="Chart_AxisTimelineRangeFormat">Defect Occurrence Time ({0:yyyy-MM-dd} - {1:yyyy-MM-dd})</sys:String>
+    <sys:String x:Key="Chart_ParetoCutoffTag">80% Cutoff</sys:String>
+    <sys:String x:Key="Chart_ParetoYLeft">Defect Count (Bars)</sys:String>
+    <sys:String x:Key="Chart_ParetoYRight">Cumulative % (Line)</sys:String>
+    <sys:String x:Key="Chart_ParetoXAxis">Top Defect Causes / PMNT Fixtures (Pareto 80/20 Rule)</sys:String>
+    <sys:String x:Key="Chart_HourlyYLeft">Throughput (Units/Hour)</sys:String>
+    <sys:String x:Key="Chart_HourlyYRight">NG Rate % (Line)</sys:String>
+    <sys:String x:Key="Chart_HourlyXAxis">Production Hour</sys:String>
+    <sys:String x:Key="Chart_HourlyLegendOk">OK (Pass)</sys:String>
+    <sys:String x:Key="Chart_HourlyLegendNg">NG (Defect)</sys:String>
+    <sys:String x:Key="Chart_HourlyLegendNgRate">NG Rate %</sys:String>
+    <sys:String x:Key="Chart_HourlyNoDataRange">No throughput data in current filter range</sys:String>
+    <sys:String x:Key="Chart_SpcYAxis">Sample Frequency (Panels)</sys:String>
+    <sys:String x:Key="Chart_SpcXAxisFormat">Optical Parameter Value — {0} (Spec: {1})</sys:String>
+    <sys:String x:Key="Chart_SpcLslTag">LSL</sys:String>
+    <sys:String x:Key="Chart_SpcUslTag">USL</sys:String>
+    <sys:String x:Key="Chart_SpcMeanTag">μ</sys:String>
+    <sys:String x:Key="Chart_SpcCardTitleFormat">SPC CAPABILITY — {0}</sys:String>
+    <sys:String x:Key="Chart_SpcCardMean">Mean (μ)</sys:String>
+    <sys:String x:Key="Chart_SpcCardStdDev">StdDev (σ)</sys:String>
+    <sys:String x:Key="Chart_SpcCardSamples">Samples (N)</sys:String>
+    <sys:String x:Key="Chart_SpcCardCp">Cp</sys:String>
+    <sys:String x:Key="Chart_SpcCardCpk">Cpk</sys:String>
+    <sys:String x:Key="Chart_SpcOverallSigmaNote">Overall sample σ (ISO 22514-2: long-term Pp / Ppk equivalent; no subgrouping)</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipHeaderFormat">{0}  •  Bin #{1}</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipRangeLabel">Value Range</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipCountLabel">Sample Count</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipStatusLabel">Spec Status</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipStatusInSpec">OK (Within Spec)</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipStatusOutSpec">NG (Out of Spec)</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipFooter">SPC Parameter Histogram &amp; Gaussian Bell Curve</sys:String>
+    <sys:String x:Key="Chart_SpcShowCurve">Gaussian curve</sys:String>
+    <sys:String x:Key="Chart_SpcShowBarCounts">Bar counts</sys:String>
+    <sys:String x:Key="Chart_SpcLegendInSpec">OK (In Spec)</sys:String>
+    <sys:String x:Key="Chart_SpcLegendOutSpec">NG (Out of Spec)</sys:String>
+    <sys:String x:Key="Chart_SpcLegendGauss">Gaussian Bell</sys:String>
+    <sys:String x:Key="Chart_SpcInteractionHint">Hover bin: View spec range &amp; sample count</sys:String>
+    <sys:String x:Key="Chart_SpcNoDataRange">No optical parameter data for the selected SPC filter</sys:String>
+    <sys:String x:Key="Chart_SpcLoadingPill">Loading SPC...</sys:String>
+    <sys:String x:Key="Chart_SpcLoadingTitle">Loading SPC optical data...</sys:String>
+    <sys:String x:Key="Chart_SpcLoadingSubtext">Scanning fallback MES_1.log for the current scope</sys:String>
+    <sys:String x:Key="Chart_TooltipFooter">Left-click: Filter/Clear PMNT  |  Right-click: View in Log List</sys:String>
+    <sys:String x:Key="Chart_TooltipHeaderFormat">PMNT Code: {0}  (Defect #{1} / Total {2} defects)</sys:String>
+    <sys:String x:Key="Chart_TooltipTimestampLabel">Timestamp</sys:String>
+    <sys:String x:Key="Chart_TooltipDefectLabel">OTP Defect</sys:String>
+    <sys:String x:Key="Chart_TooltipMachineLabel">Machine</sys:String>
+    <sys:String x:Key="Chart_TooltipPanelLabel">Panel Name</sys:String>
+    <sys:String x:Key="Chart_TooltipBluLabel">Blu Name</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- FOOTER & REALTIME STATUS                                         -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Footer_Cameras">Cameras:</sys:String>
+    <sys:String x:Key="Footer_ProbeCamerasTooltip">Probe camera SMB connectivity now</sys:String>
+    <sys:String x:Key="Footer_RtStopped">Real-time: Stopped</sys:String>
+    <sys:String x:Key="Footer_RtRunning">Real-time: Running parallel (2s)</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- CONTEXT MENU & MACHINE ROW TOOLTIPS (C#)                         -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Menu_CopySelectedCell">Copy Selected Cell</sys:String>
+    <sys:String x:Key="Menu_CopyCellFormat">Copy Cell: '{0}'</sys:String>
+    <sys:String x:Key="Menu_CopyEntireRow">Copy Entire Row</sys:String>
+    <sys:String x:Key="Menu_CopySelectedRowsFormat">Copy {0} Selected Rows</sys:String>
+    <sys:String x:Key="Menu_CopyRowWithHeaders">Copy Row (With Headers)</sys:String>
+    <sys:String x:Key="Menu_CopyRowsWithHeadersFormat">Copy {0} Rows (With Headers)</sys:String>
+    <sys:String x:Key="Menu_CopyPanelName">Copy Panel Name</sys:String>
+    <sys:String x:Key="Menu_CopyPanelFormat">Copy Panel: {0}</sys:String>
+    <sys:String x:Key="Menu_CopyBluName">Copy Blu Name</sys:String>
+    <sys:String x:Key="Menu_CopyBluFormat">Copy Blu: {0}</sys:String>
+    <sys:String x:Key="Menu_CopyPmntCode">Copy PMNT Code</sys:String>
+    <sys:String x:Key="Menu_CopyPmntFormat">Copy PMNT Code: {0}</sys:String>
+    <sys:String x:Key="Menu_FilterByThisPmnt">Filter by this PMNT</sys:String>
+    <sys:String x:Key="Menu_FilterPmntFormat">Filter by PMNT: {0}</sys:String>
+    <sys:String x:Key="Menu_FilterByThisPanel">Filter by this Panel</sys:String>
+    <sys:String x:Key="Menu_FilterPanelFormat">Filter by Panel: {0}</sys:String>
+    <sys:String x:Key="Menu_OpenImageFolder">Open Camera Image Folder</sys:String>
+    <sys:String x:Key="Menu_OpenImageFolderFormat">Open Camera Folder: {0}</sys:String>
+    <sys:String x:Key="Menu_OpenImagesNoPanel">Open Images (No PanelName)</sys:String>
+
+    <sys:String x:Key="Tip_EnableMachineFormat">Enable/Disable reading {0}</sys:String>
+    <sys:String x:Key="Tip_OtpPathFormat">OTP_1.log file path for {0}</sys:String>
+    <sys:String x:Key="Tip_UnloadPathFormat">UnLoad_1.log file path for {0}</sys:String>
+    <sys:String x:Key="Tip_MesPathFormat">MES_1.log file path for {0}</sys:String>
+    <sys:String x:Key="Dlg_SelectOtpTitleFormat">Select OTP_1.log file for {0}</sys:String>
+    <sys:String x:Key="Dlg_SelectUnloadTitleFormat">Select UnLoad_1.log file for {0}</sys:String>
+    <sys:String x:Key="Dlg_SelectMesTitleFormat">Select MES_1.log file for {0}</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- STATUS BAR & DIALOG MESSAGES (C#)                                -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Status_ReadyShort">● Ready</sys:String>
+    <sys:String x:Key="Status_Ready">● Ready (Click 'Data' or 'Start Real-time')</sys:String>
+    <sys:String x:Key="Status_CopiedPrefix">Copied</sys:String>
+    <sys:String x:Key="Status_CopiedColFormat">Copied {0}</sys:String>
+    <sys:String x:Key="Status_CopiedPanel">Copied Panel</sys:String>
+    <sys:String x:Key="Status_CopiedBlu">Copied Blu</sys:String>
+    <sys:String x:Key="Status_CopiedPmnt">Copied PMNT</sys:String>
+    <sys:String x:Key="Status_CopiedOneRow">Copied 1 row to Clipboard</sys:String>
+    <sys:String x:Key="Status_CopiedRowsFormat">Copied {0} rows to Clipboard</sys:String>
+    <sys:String x:Key="Status_CopiedRowsCappedFormat">Copied first {0:N0} of {1:N0} selected rows to Clipboard (row cap applied)</sys:String>
+    <sys:String x:Key="Status_SelectAllCappedFormat">Select All (Ctrl+A) is limited to {0:N0} rows ({1:N0} visible) — filter or Shift+Click a range</sys:String>
+    <sys:String x:Key="Status_NoPanelForImages">Selected row does not have a PanelName to open images</sys:String>
+    <sys:String x:Key="Status_ImagesNotConfiguredFormat">Image folders not configured for {0} (see config\settings.json)</sys:String>
+    <sys:String x:Key="Status_SearchingImagesFormat">● Searching image folders for Panel '{0}' ({1})...</sys:String>
+    <sys:String x:Key="Status_OpenedImagesFormat">● Opened image folder(s) for Panel '{0}' ({1}: {2} side(s))</sys:String>
+    <sys:String x:Key="Status_ImageHostOfflineFormat">Cannot connect to image host: {0}</sys:String>
+    <sys:String x:Key="Status_ImageSearchErrorFormat">Error searching image folders: {0}</sys:String>
+    <sys:String x:Key="Status_ImageFolderNotFoundFormat">Image folder not found for Panel '{0}' on {1}</sys:String>
+    <sys:String x:Key="Status_NoValidPanelForMes">This row does not have a valid Panel Name for MES_1.log lookup</sys:String>
+    <sys:String x:Key="Status_MesNotConfiguredFormat">MES_1.log file path not configured for machine {0}</sys:String>
+    <sys:String x:Key="Status_LookingUpMesFormat">● Looking up MES data for Panel '{0}' ({1})...</sys:String>
+    <sys:String x:Key="Status_MesReadErrorFormat">Error reading MES_1.log file: {0}</sys:String>
+    <sys:String x:Key="Status_MesNotFoundOrLostFormat">MES_1.log not found or connection lost ({0})</sys:String>
+    <sys:String x:Key="Status_NoMesDataFormat">No MES data found for Panel '{0}'</sys:String>
+    <sys:String x:Key="Status_LoadedMesDetailsFormat">● Loaded MES details for Panel '{0}' ({1} runs)</sys:String>
+    <sys:String x:Key="Status_StopRtBeforeModify">Stop Real-time before modifying machine log paths</sys:String>
+    <sys:String x:Key="Status_BusyLoadingLogs">● Busy loading logs, please wait</sys:String>
+    <sys:String x:Key="Status_UpdatedMesFileFormat">● Updated MES_1.log file for {0}</sys:String>
+    <sys:String x:Key="Status_NormalizedRotatedFormat">● Normalized rotated log selection to active {0}</sys:String>
+    <sys:String x:Key="Status_ErrorConfigLogPathFormat">Error configuring log path: {0}</sys:String>
+    <sys:String x:Key="Status_ReadingLogs">● Loading 15-day history...</sys:String>
+    <sys:String x:Key="Status_LoadedZeroRecords">● Loaded (0 records)</sys:String>
+    <sys:String x:Key="Status_LoadedRecordsFormat">● Loaded ({0:N0} records)</sys:String>
+    <sys:String x:Key="Status_FileReadError">● File read error</sys:String>
+    <sys:String x:Key="Status_WaitFinishBeforeRt">Loading data, please wait until finished before enabling Real-time</sys:String>
+    <sys:String x:Key="Status_WaitingLogServer">Waiting for log server response...</sys:String>
+    <sys:String x:Key="Status_RtErrorFormat">Real-time error: {0}</sys:String>
+    <sys:String x:Key="Status_MonitoringClearedTo">● Cleared past time preset &amp; monitoring in parallel...</sys:String>
+    <sys:String x:Key="Status_MonitoringParallel">● Monitoring in parallel...</sys:String>
+    <sys:String x:Key="Status_RtStopped">● Real-time stopped</sys:String>
+    <sys:String x:Key="Status_ConnLostRetryingFormat">Connection lost, retrying - {0}</sys:String>
+    <sys:String x:Key="Status_LiveFilteredPastTo">● Live units arriving (filtered out by active shift/day time preset — clear filter to view)</sys:String>
+    <sys:String x:Key="Status_FilterAppliedFormat">● Filter applied ({0:N0} records)</sys:String>
+    <sys:String x:Key="Status_OutsideRamWindowFormat">● {0:N0} in RAM (loaded {1} ~ {2} — click 'Data' to reload)</sys:String>
+    <sys:String x:Key="Status_ClearedFilter">● Cleared filter</sys:String>
+    <sys:String x:Key="Status_ChartClearedPmnt">● Cleared PMNT filter, showing all defects on chart</sys:String>
+    <sys:String x:Key="Status_ChartFilteringPmntFormat">● Filtering chart by PMNT: {0} (Click point again to show all)</sys:String>
+    <sys:String x:Key="Status_ChartSwitchedLogFormat">● Switched to Log Records filtered by PMNT: {0}</sys:String>
+
+    <sys:String x:Key="Dlg_NotificationTitle">Notification</sys:String>
+    <sys:String x:Key="Dlg_ErrorTitle">Error</sys:String>
+    <sys:String x:Key="Dlg_ConnWarningTitle">Connection Warning</sys:String>
+    <sys:String x:Key="Dlg_MesNotFoundTitle">MES_1.log File Not Found</sys:String>
+    <sys:String x:Key="Dlg_NoMesDataTitle">No MES Data</sys:String>
+    <sys:String x:Key="Dlg_AppErrorTitle">OTP Log Monitor - Error</sys:String>
+    <sys:String x:Key="Dlg_UnexpectedUiErrorFormat">An unexpected UI error occurred: {0}&#x0a;&#x0a;Details have been logged to: logs\gui-error.log</sys:String>
+    <sys:String x:Key="Dlg_EnableOneMachineFormat">Please enable at least one machine ({0})!</sys:String>
+    <sys:String x:Key="Dlg_NoLogsForRealtime">No log files available to start Real-time!</sys:String>
+    <sys:String x:Key="Dlg_CannotStartRtFormat">Cannot start Real-time: {0}</sys:String>
+    <sys:String x:Key="Dlg_NoValidPanelForMesMsg">This row does not have a valid Panel Name for MES_1.log lookup!</sys:String>
+    <sys:String x:Key="Dlg_MesNotConfiguredMsgFormat">MES_1.log file path not configured for machine {0}.&#x0a;Please configure the MES_1.log file path in the settings bar above ('MES...' button).</sys:String>
+    <sys:String x:Key="Dlg_MesReadErrorMsgFormat">Error reading MES_1.log file:&#x0a;{0}</sys:String>
+    <sys:String x:Key="Dlg_MesNotFoundMsgFormat">Could not find or connect to MES_1.log file for machine {0} at:&#x0a;{1}&#x0a;&#x0a;Please check the network connection or select the MES_1.log path in the top configuration bar ('MES...' button).</sys:String>
+    <sys:String x:Key="Dlg_NoMesBodyMsgFormat">No &lt;BODY&gt; data found for Panel '{0}' in file:&#x0a;{1}</sys:String>
+    <sys:String x:Key="Dlg_TimedOutReadingLogFormat">Timed out reading log files for {0}:&#x0a;{1}{2}&#x0a;Please check network connection or server load.</sys:String>
+    <sys:String x:Key="Dlg_CannotConnectLogFormat">Cannot connect to or find file for {0}:&#x0a;{1}{2}&#x0a;Please check network sharing permissions or IP!</sys:String>
+    <sys:String x:Key="Dlg_ErrorReadingFileFormat">Error reading file: {0}</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- MES PARAMETER DETAILS & OPTICAL INSPECTION WINDOW                -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="MesDetail_WindowTitle">MES Parameter Details &amp; Optical Inspection</sys:String>
+    <sys:String x:Key="MesDetail_PanelSerialHeader">PANEL / SERIAL:</sys:String>
+    <sys:String x:Key="MesDetail_PanelSerialToolTip">Select or click Copy Panel to copy Panel Serial</sys:String>
+    <sys:String x:Key="MesDetail_CopyPanel">Copy Panel</sys:String>
+    <sys:String x:Key="MesDetail_CopyPanelToolTip">Copy Panel Name / Serial to Clipboard</sys:String>
+    <sys:String x:Key="MesDetail_MesResult">MES Result:</sys:String>
+    <sys:String x:Key="MesDetail_MesRun">MES Run:</sys:String>
+    <sys:String x:Key="MesDetail_RunItemFormat">Run {0}: {1} ({2})</sys:String>
+    <sys:String x:Key="MesDetail_Successful">Successful</sys:String>
+    <sys:String x:Key="MesDetail_OtpResultLabel">OTP Result:</sys:String>
+    <sys:String x:Key="MesDetail_AoiResultLabel">AOI Result:</sys:String>
+    <sys:String x:Key="MesDetail_AoiPending">Pending UnLoad Log</sys:String>
+    <sys:String x:Key="MesDetail_SearchPlaceholder">Search parameter, value, spec...</sys:String>
+    <sys:String x:Key="MesDetail_SearchToolTip">Filter parameters by Test Code, Name, Measured Value, Spec, or Status</sys:String>
+    <sys:String x:Key="MesDetail_ClearSearchToolTip">Clear Search Filter</sys:String>
+    <sys:String x:Key="MesDetail_NgOnlyFormat">NG Only ({0})</sys:String>
+    <sys:String x:Key="MesDetail_NgOnlyToolTip">Show only NG parameters</sys:String>
+    <sys:String x:Key="MesDetail_ParamCountFormat">{0} params</sys:String>
+    <sys:String x:Key="MesDetail_ParamFilteredCountFormat">{0} / {1} params</sys:String>
+    <sys:String x:Key="MesDetail_Col_IndexToolTip">Row Index (#)</sys:String>
+    <sys:String x:Key="MesDetail_Col_TestCode">Test Code</sys:String>
+    <sys:String x:Key="MesDetail_Col_ParamName">Parameter Name</sys:String>
+    <sys:String x:Key="MesDetail_Col_MeasuredValue">Measured Value</sys:String>
+    <sys:String x:Key="MesDetail_Col_StandardSpec">Standard Spec</sys:String>
+    <sys:String x:Key="MesDetail_Col_Evaluation">Evaluation</sys:String>
+    <sys:String x:Key="MesDetail_ZoomOutToolTip">Zoom Out (Mouse Wheel Down)</sys:String>
+    <sys:String x:Key="MesDetail_ZoomInToolTip">Zoom In (Mouse Wheel Up)</sys:String>
+    <sys:String x:Key="MesDetail_ZoomFitToolTip">100% Fit to Viewport (Double-Click Canvas or Ctrl+0)</sys:String>
+    <sys:String x:Key="MesDetail_CopyTableBtn">Copy Parameter Table</sys:String>
+    <sys:String x:Key="MesDetail_CopiedBtn">Copied!</sys:String>
+    <sys:String x:Key="MesDetail_CopiedOneRow">Copied 1 row</sys:String>
+    <sys:String x:Key="MesDetail_CopiedRowsFormat">Copied {0} rows</sys:String>
+    <sys:String x:Key="MesDetail_CopyErrorFormat">Copy error: {0}</sys:String>
+    <sys:String x:Key="MesDetail_CloseBtn">Close</sys:String>
+    <sys:String x:Key="MesDetail_CopyHeaderFormat">PANELNAME: {0} | PMNT: {1} | Source: {2} | MES Time: {3}</sys:String>
+    <sys:String x:Key="MesDetail_InspectorTitle">AOI PANEL DEFECT MAP</sys:String>
+    <sys:String x:Key="Main_ErrorTrendChartBtn">Error Trend Chart</sys:String>
+    <sys:String x:Key="Main_ErrorTrendChartTooltip">Open Error Trend Chart window for the current Machine / PMNT / Panel / Time filter scope</sys:String>
+    <sys:String x:Key="ErrorTrendChart_ScopeHint">Live-synced with Main Window Machine / PMNT / Panel / Time filters</sys:String>
+    <sys:String x:Key="Main_ShiftHeatmapBtn">Shift Heatmap</sys:String>
+    <sys:String x:Key="Main_ShiftHeatmapTooltip">Open Shift Defect Heatmap window for the current Machine / PMNT / Panel / Time filter scope</sys:String>
+    <sys:String x:Key="ShiftHeatmap_WindowTitle">AOI Shift Defect Heatmap</sys:String>
+    <sys:String x:Key="ShiftHeatmap_HotspotListTitle">Matched Panels</sys:String>
+    <sys:String x:Key="ShiftHeatmap_InspectPanelBtn">Inspect Panel</sys:String>
+    <sys:String x:Key="ShiftHeatmap_InspectPanelTooltip">Open View Details for the selected panel (Double-click or Enter)</sys:String>
+    <sys:String x:Key="ShiftHeatmap_ScopeHint">Live-synced with Main Window Machine / PMNT / Panel / Time filters</sys:String>
+    <sys:String x:Key="ShiftHeatmap_FilterMachineLabel">Machine:</sys:String>
+    <sys:String x:Key="ShiftHeatmap_HotspotCol_Machine">Source</sys:String>
+    <sys:String x:Key="ShiftHeatmap_SortHitsBtn">Most Hits</sys:String>
+    <sys:String x:Key="ShiftHeatmap_SortHitsTooltip">Sort matched panels by highest defect hits first</sys:String>
+    <sys:String x:Key="ShiftHeatmap_SortLatestBtn">Latest</sys:String>
+    <sys:String x:Key="ShiftHeatmap_SortLatestTooltip">Sort matched panels by most recent timestamp first</sys:String>
+    <sys:String x:Key="MesDetail_FilterAll">All</sys:String>
+    <sys:String x:Key="MesDetail_FilterWorkStationLabel">WS:</sys:String>
+    <sys:String x:Key="MesDetail_FilterCameraLabel">Cam:</sys:String>
+    <sys:String x:Key="MesDetail_FilterDefectNameLabel">Defect Name:</sys:String>
+    <sys:String x:Key="MesDetail_FilterPicLabel">Pattern:</sys:String>
+    <sys:String x:Key="MesDetail_HeatmapSummaryFormat">Plotted: {0:N0} panels / {1:N0} defects • Hotspots: {2:N0}</sys:String>
+    <sys:String x:Key="MesDetail_SpatialChipFormat">Hotspot {0} • {1} NG</sys:String>
+    <sys:String x:Key="MesDetail_SpatialChipCappedFormat">Hotspot {0} • {1:N0} NG (top {2:N0})</sys:String>
+    <sys:String x:Key="MesDetail_ClearSpatialFilterTooltip">Clear spatial region filter and restore all NG panels</sys:String>
+    <sys:String x:Key="MesDetail_AbnormalPicBadgeFormat">{0}: {1}</sys:String>
+    <sys:String x:Key="MesDetail_AbnormalAlgBadgeFormat">{0}: {1}</sys:String>
+    <sys:String x:Key="MesDetail_AbnormalPanelBadgeFormat">{0} • {1}</sys:String>
+    <sys:String x:Key="MesDetail_PicAbnormalLabel">PicAbnormal</sys:String>
+    <sys:String x:Key="MesDetail_AlgAbnormalLabel">AlgAbnormal</sys:String>
+    <sys:String x:Key="MesDetail_MesLoading">Loading MES...</sys:String>
+    <sys:String x:Key="MesDetail_RetryBtn">Retry</sys:String>
+    <sys:String x:Key="MesDetail_RetryToolTip">Retry loading MES parameter details for this panel</sys:String>
+    <sys:String x:Key="MesDetail_MesLoadErrorFormat">MES fallback failed: {0}</sys:String>
+    <sys:String x:Key="MesDetail_MesUnreachableFormat">MES_1.log unreachable or not found ({0})</sys:String>
+    <sys:String x:Key="MesDetail_MesNotConfiguredFormat">MES_1.log path is not configured for machine {0}</sys:String>
+    <sys:String x:Key="MesDetail_MesNoDataFormat">No MES parameter data found for Panel '{0}'</sys:String>
+    <sys:String x:Key="MesDetail_ClipboardLockedError">Clipboard is busy or locked by another app — please try copying again.</sys:String>
+    <sys:String x:Key="MesDetail_OpenImageFolderBtn">Open Image Folder</sys:String>
+    <sys:String x:Key="MesDetail_OpenImageFolderTooltip">Open camera image folder for the current panel in Windows Explorer</sys:String>
+    <sys:String x:Key="MesDetail_ScatterToggle">Scatter</sys:String>
+    <sys:String x:Key="MesDetail_ScatterToggleToolTip">Overlay individual defect scatter points colored by MES group</sys:String>
+    <sys:String x:Key="MesDetail_ResetHeatmapFiltersBtn">Reset Filters</sys:String>
+    <sys:String x:Key="MesDetail_ResetHeatmapFiltersToolTip">Reset all Shift Heatmap facet filters to All</sys:String>
+    <sys:String x:Key="MesDetail_PanelMapHint">Wheel: Zoom • Drag (&gt;100%): Pan • Double-Click: Fit 100% • Click defect: Select row</sys:String>
+    <sys:String x:Key="MesDetail_HeatmapHint">Click cell or drag region (Ctrl+Drag when zoomed) to filter NG • Double-click row to inspect</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_Code">Defect Name</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_Camera">Camera</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_Pic">Pattern</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_SizeMm">Size (mm)</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_Semu">SEMU</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_Coord">Coord (X, Y)</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_Panel">Panel Name</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_Pmnt">PMNT</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_WorkStation">WS</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_Hits">Hits</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_TopCode">Top Code</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_Time">Time</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Camera">Camera</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Pattern">Pattern</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Size">Size</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Coord">Coord</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Semu">SEMU</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Zone">Zone</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_CellHeaderFormat">Cell ({0}, {1}) • {2}</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Panels">Panels</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Defects">Defects</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_TopCode">Top Code</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_TopGroup">Top Group</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_FallbackTag">MES Fallback</sys:String>
+    <sys:String x:Key="MesDetail_EmptyPicAbnormalFormat">{0} — Picture Capture Abnormal (no spatial defect coordinates expected)</sys:String>
+    <sys:String x:Key="MesDetail_EmptyAlgAbnormalFormat">{0} — Algorithm Abnormal (no spatial defect coordinates expected)</sys:String>
+    <sys:String x:Key="MesDetail_EmptyAoiOk">AOI OK — No optical defects reported</sys:String>
+    <sys:String x:Key="MesDetail_EmptyNoSpatialData">No UnLoad spatial defect data available</sys:String>
+    <sys:String x:Key="MesDetail_Group_BrightDot">Bright Dot</sys:String>
+    <sys:String x:Key="MesDetail_Group_BlackDot">Black Dot</sys:String>
+    <sys:String x:Key="MesDetail_Group_Line">Line</sys:String>
+    <sys:String x:Key="MesDetail_Group_Mura">Mura</sys:String>
+    <sys:String x:Key="MesDetail_Group_Block">Block</sys:String>
+    <sys:String x:Key="MesDetail_Group_LightLeak">Light Leak</sys:String>
+    <sys:String x:Key="MesDetail_Group_DengYing">Lamp Shadow</sys:String>
+    <sys:String x:Key="MesDetail_Group_Other">Other</sys:String>
+    <sys:String x:Key="DatePicker_OpenCalendarTooltip">Open calendar</sys:String>
+    <sys:String x:Key="CameraHealth_Online">Online</sys:String>
+    <sys:String x:Key="CameraHealth_Offline">Offline</sys:String>
+    <sys:String x:Key="CameraHealth_ToolTipFormat">Camera {0} ({1}): {2}&#x0a;Path: {3}</sys:String>
+
+</ResourceDictionary>

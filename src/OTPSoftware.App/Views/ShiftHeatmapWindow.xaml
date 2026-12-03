@@ -1,0 +1,673 @@
+<Window x:Class="OTPSoftware.App.Views.ShiftHeatmapWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:OTPSoftware.App.ViewModels"
+        xmlns:inspectors="clr-namespace:OTPSoftware.App.Views.Inspectors"
+        mc:Ignorable="d"
+        Title="{DynamicResource ShiftHeatmap_WindowTitle}"
+        Height="740" Width="1280" MinHeight="560" MinWidth="920"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType"
+        Background="{StaticResource BgPrimaryBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI"
+        FontSize="13"
+        WindowStartupLocation="CenterOwner"
+        d:DataContext="{d:DesignInstance vm:ShiftHeatmapViewModel}">
+
+    <Window.Resources>
+        <inspectors:AoiFilterDisplayConverter x:Key="AoiFilterAllConverter" IsGroup="False"/>
+        <DataTemplate x:Key="FilterOptionItemTemplate">
+            <TextBlock Text="{Binding Converter={StaticResource AoiFilterAllConverter}}"
+                       TextTrimming="CharacterEllipsis"/>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <!-- Row 0: Header, Badges, Zoom Toolbar & 5-Facet Filter Strip -->
+            <RowDefinition Height="Auto"/>
+            <!-- Row 1: 2-Column Split-View (Left: Heatmap Canvas | Right: Matched Hotspot Panels) -->
+            <RowDefinition Height="*"/>
+            <!-- Row 2: Footer Bar -->
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ================================================================ -->
+        <!-- ROW 0: Header Bar & Multi-Facet Filter Strip                     -->
+        <!-- ================================================================ -->
+        <Border Grid.Row="0"
+                Background="{StaticResource SurfaceCardBrush}"
+                BorderBrush="{StaticResource BorderHairlineBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12,8"
+                Margin="0,0,0,8">
+            <StackPanel>
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <WrapPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,12,2">
+                            <Path Data="{StaticResource IconHeatmapGeometry}"
+                                  Style="{StaticResource VectorIconPathStyle}"
+                                  Fill="{StaticResource AccentCyanBrush}"
+                                  Margin="0,0,7,0"/>
+                            <TextBlock Text="{DynamicResource ShiftHeatmap_WindowTitle}"
+                                       FontSize="13"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource AccentCyanBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{DynamicResource ShiftHeatmap_WindowTitle}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <!-- Abnormal Badge Pill (MFFFO / MFPTN counts in shift scope) -->
+                        <Border Background="{StaticResource WarningTintBrush}"
+                                BorderBrush="{StaticResource WarningBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="8,4"
+                                Margin="0,2,8,2"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding HasAbnormalBadges, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding AbnormalBadgeText}"
+                                       ToolTip="{Binding AbnormalBadgeText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="11.5"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource WarningTextBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxWidth="260"/>
+                        </Border>
+
+                        <!-- Active Spatial Filter Chip + [x] Clear -->
+                        <Border Background="{StaticResource WarningTintBrush}"
+                                BorderBrush="{StaticResource WarningBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="8,0,2,0"
+                                Margin="0,2,0,2"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding HasSpatialFilter, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding SpatialFilterChipText}"
+                                           ToolTip="{Binding SpatialFilterChipText}"
+                                           Style="{StaticResource TabularTextStyle}"
+                                           FontSize="11.5"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource WarningTextBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           MaxWidth="260"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,4,0"/>
+                                <Button Command="{Binding ClearSpatialFilterCommand}"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        MinWidth="36"
+                                        MinHeight="36"
+                                        Padding="6"
+                                        ToolTip="{DynamicResource MesDetail_ClearSpatialFilterTooltip}">
+                                    <Path Data="{StaticResource IconCloseGeometry}"
+                                          Style="{StaticResource VectorIconPathStyle}"
+                                          Width="10" Height="10"
+                                          Fill="{StaticResource WarningTextBrush}"/>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </WrapPanel>
+
+                    <!-- Right Toolbar: Scatter Toggle + Zoom Controls -->
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <ToggleButton IsChecked="{Binding ShowScatterOverlay, Mode=TwoWay}"
+                                      MinHeight="36"
+                                      Padding="10,4"
+                                      FontSize="11.5"
+                                      Margin="0,0,6,0"
+                                      ToolTip="{DynamicResource MesDetail_ScatterToggleToolTip}">
+                            <TextBlock Text="{DynamicResource MesDetail_ScatterToggle}" VerticalAlignment="Center"/>
+                        </ToggleButton>
+
+                        <Button Command="{Binding ZoomOutCommand}"
+                                Style="{StaticResource GhostButtonStyle}"
+                                MinWidth="36"
+                                MinHeight="36"
+                                Padding="8"
+                                ToolTip="{DynamicResource MesDetail_ZoomOutToolTip}">
+                            <Path Data="{StaticResource IconZoomOutGeometry}"
+                                  Style="{StaticResource VectorIconPathStyle}"
+                                  Width="13" Height="13"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+
+                        <Border Background="{StaticResource SurfaceInputBrush}"
+                                BorderBrush="{StaticResource BorderHairlineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="7,3"
+                                Margin="2,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ZoomText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="11.5"
+                                       FontWeight="Bold"
+                                       MinWidth="38"
+                                       TextAlignment="Center"
+                                       Foreground="{StaticResource AccentCyanBrush}"/>
+                        </Border>
+
+                        <Button Command="{Binding ZoomInCommand}"
+                                Style="{StaticResource GhostButtonStyle}"
+                                MinWidth="36"
+                                MinHeight="36"
+                                Padding="8"
+                                ToolTip="{DynamicResource MesDetail_ZoomInToolTip}">
+                            <Path Data="{StaticResource IconZoomInGeometry}"
+                                  Style="{StaticResource VectorIconPathStyle}"
+                                  Width="13" Height="13"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+
+                        <Button Command="{Binding ResetZoomCommand}"
+                                Style="{StaticResource GhostButtonStyle}"
+                                MinWidth="36"
+                                MinHeight="36"
+                                Padding="8"
+                                Margin="2,0,0,0"
+                                ToolTip="{DynamicResource MesDetail_ZoomFitToolTip}">
+                            <Path Data="{StaticResource IconZoomResetGeometry}"
+                                  Style="{StaticResource VectorIconPathStyle}"
+                                  Width="13" Height="13"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 5-Facet Filter Strip -->
+                <Border Background="{StaticResource SurfaceInputBrush}"
+                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5">
+                    <WrapPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,2">
+                            <TextBlock Text="{DynamicResource ShiftHeatmap_FilterMachineLabel}"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,5,0"/>
+                            <ComboBox x:Name="cmbFilterMachine"
+                                      ItemsSource="{Binding FilterMachines}"
+                                      SelectedItem="{Binding SelectedMachine, Mode=TwoWay}"
+                                      ItemTemplate="{StaticResource FilterOptionItemTemplate}"
+                                      MinWidth="96"
+                                      MaxWidth="148"
+                                      MinHeight="32"
+                                      FontSize="11.5"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,2">
+                            <TextBlock Text="{DynamicResource MesDetail_FilterWorkStationLabel}"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,5,0"/>
+                            <ComboBox x:Name="cmbFilterWorkStation"
+                                      ItemsSource="{Binding FilterWorkStations}"
+                                      SelectedItem="{Binding SelectedWorkStation, Mode=TwoWay}"
+                                      ItemTemplate="{StaticResource FilterOptionItemTemplate}"
+                                      MinWidth="84"
+                                      MaxWidth="135"
+                                      MinHeight="32"
+                                      FontSize="11.5"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,2">
+                            <TextBlock Text="{DynamicResource MesDetail_FilterCameraLabel}"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,5,0"/>
+                            <ComboBox x:Name="cmbFilterCamera"
+                                      ItemsSource="{Binding FilterCameras}"
+                                      SelectedItem="{Binding SelectedCamera, Mode=TwoWay}"
+                                      ItemTemplate="{StaticResource FilterOptionItemTemplate}"
+                                      MinWidth="88"
+                                      MaxWidth="140"
+                                      MinHeight="32"
+                                      FontSize="11.5"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,2">
+                            <TextBlock Text="{DynamicResource MesDetail_FilterDefectNameLabel}"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,5,0"/>
+                            <ComboBox x:Name="cmbFilterDefectName"
+                                      ItemsSource="{Binding FilterDefectNames}"
+                                      SelectedItem="{Binding SelectedDefectName, Mode=TwoWay}"
+                                      ItemTemplate="{StaticResource FilterOptionItemTemplate}"
+                                      MinWidth="120"
+                                      MaxWidth="210"
+                                      MinHeight="32"
+                                      FontSize="11.5"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,2">
+                            <TextBlock Text="{DynamicResource MesDetail_FilterPicLabel}"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,5,0"/>
+                            <ComboBox x:Name="cmbFilterPic"
+                                      ItemsSource="{Binding FilterPicNames}"
+                                      SelectedItem="{Binding SelectedPicName, Mode=TwoWay}"
+                                      ItemTemplate="{StaticResource FilterOptionItemTemplate}"
+                                      MinWidth="84"
+                                      MaxWidth="130"
+                                      MinHeight="32"
+                                      FontSize="11.5"/>
+                        </StackPanel>
+
+                        <Button Command="{Binding ResetHeatmapFiltersCommand}"
+                                MinHeight="36"
+                                Padding="10,4"
+                                FontSize="11.5"
+                                Margin="0,2,0,2"
+                                ToolTip="{DynamicResource MesDetail_ResetHeatmapFiltersToolTip}">
+                            <TextBlock Text="{DynamicResource MesDetail_ResetHeatmapFiltersBtn}" VerticalAlignment="Center"/>
+                        </Button>
+                    </WrapPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- ================================================================ -->
+        <!-- ROW 1: 2-Column Split (Left: Heatmap Canvas | Right: Panels)     -->
+        <!-- ================================================================ -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.20*" MinWidth="440"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="1.10*" MinWidth="440"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT COLUMN: 32x18 Heatmap Canvas + Summary Strip -->
+            <Border Grid.Column="0"
+                    Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10"
+                    Margin="0,0,4,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0"
+                            Background="#0B1220"
+                            BorderBrush="{StaticResource BorderHairlineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            ClipToBounds="True">
+                        <Grid>
+                            <inspectors:AoiSpatialMapCanvas x:Name="heatmapCanvas"
+                                                            InspectionMode="ShiftHeatmap"
+                                                            HeatmapResult="{Binding HeatmapResult}"
+                                                            DefectRows="{Binding SelectedPanelDefectRows}"
+                                                            ShowScatterOverlay="{Binding ShowScatterOverlay}"
+                                                            ActiveSpatialRegion="{Binding ActiveSpatialRegion}"
+                                                            ZoomFactor="{Binding ZoomFactor, Mode=TwoWay}"
+                                                            HeatmapCellClickCommand="{Binding SelectHeatmapCellCommand}"
+                                                            RegionSelectCommand="{Binding SelectHeatmapRegionCommand}"/>
+
+                            <!-- Empty Overlay when 0 plotted defects -->
+                            <Border Background="#D90F172A"
+                                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="16,12"
+                                    MaxWidth="360"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    IsHitTestVisible="False">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasHeatmapData}" Value="False">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{DynamicResource MesDetail_EmptyNoSpatialData}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="1" Margin="2,6,2,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding HeatmapSummaryText}"
+                                   Style="{StaticResource TabularTextStyle}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource AccentCyanBrush}"
+                                   Margin="0,0,12,0"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="{DynamicResource MesDetail_HeatmapHint}"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   HorizontalAlignment="Right"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip="{DynamicResource MesDetail_HeatmapHint}"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Interactive Vertical GridSplitter -->
+            <GridSplitter Grid.Column="1"
+                          Width="6"
+                          ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext"
+                          Background="Transparent"
+                          Cursor="SizeWE"
+                          ShowsPreview="False"
+                          Focusable="False"/>
+
+            <!-- RIGHT COLUMN: Matched Hotspot Panels DataGrid -->
+            <Border Grid.Column="2"
+                    Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10"
+                    Margin="4,0,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0"
+                                   Text="{DynamicResource ShiftHeatmap_HotspotListTitle}"
+                                   FontSize="12"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource AccentCyanBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip="{DynamicResource ShiftHeatmap_HotspotListTitle}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"/>
+
+                        <Border Grid.Column="1"
+                                Background="{StaticResource SurfaceInputBrush}"
+                                BorderBrush="{StaticResource BorderHairlineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="2"
+                                VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="btnSortHotspotsByHits"
+                                        MinHeight="32"
+                                        Padding="9,2"
+                                        FontSize="11.5"
+                                        Content="{DynamicResource ShiftHeatmap_SortHitsBtn}"
+                                        ToolTip="{DynamicResource ShiftHeatmap_SortHitsTooltip}"
+                                        Command="{Binding SetSortModeCommand}"
+                                        CommandParameter="Hits">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SegmentedItemButtonStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSortByHits}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button x:Name="btnSortHotspotsByLatest"
+                                        MinHeight="32"
+                                        Padding="9,2"
+                                        Margin="2,0,0,0"
+                                        FontSize="11.5"
+                                        Content="{DynamicResource ShiftHeatmap_SortLatestBtn}"
+                                        ToolTip="{DynamicResource ShiftHeatmap_SortLatestTooltip}"
+                                        Command="{Binding SetSortModeCommand}"
+                                        CommandParameter="Latest">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SegmentedItemButtonStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSortByLatest}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <DataGrid Grid.Row="1"
+                              x:Name="dgHotspotPanels"
+                              ItemsSource="{Binding MatchedHotspotPanels}"
+                              SelectedItem="{Binding SelectedHotspotPanel, Mode=TwoWay}"
+                              SelectionMode="Single"
+                              RowHeight="28"
+                              MouseDoubleClick="OnHotspotGridMouseDoubleClick"
+                              PreviewKeyDown="OnHotspotGridPreviewKeyDown">
+                        <DataGrid.ColumnHeaderStyle>
+                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                <Setter Property="Padding" Value="7,6"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                            </Style>
+                        </DataGrid.ColumnHeaderStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Binding="{Binding Rank}"
+                                                Width="30"
+                                                MinWidth="28"
+                                                ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header>
+                                    <TextBlock Text="#"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{DynamicResource MesDetail_Col_IndexToolTip}"/>
+                                </DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+
+                            <DataGridTemplateColumn Width="98"
+                                                    MinWidth="92"
+                                                    ClipboardContentBinding="{Binding Source}">
+                                <DataGridTemplateColumn.Header>
+                                    <TextBlock Text="{DynamicResource ShiftHeatmap_HotspotCol_Machine}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{DynamicResource ShiftHeatmap_HotspotCol_Machine}"/>
+                                </DataGridTemplateColumn.Header>
+                                <DataGridTemplateColumn.CellStyle>
+                                    <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                        <Setter Property="Padding" Value="4,2"/>
+                                    </Style>
+                                </DataGridTemplateColumn.CellStyle>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="4"
+                                                Padding="6,1"
+                                                HorizontalAlignment="Left"
+                                                Background="{Binding SourceBg, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                                BorderBrush="{Binding SourceFg, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                                BorderThickness="1">
+                                            <TextBlock Text="{Binding Source}"
+                                                       ToolTip="{Binding Source}"
+                                                       Foreground="{Binding SourceFg, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                                       FontWeight="Bold"
+                                                       FontSize="11"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Binding="{Binding PanelName}"
+                                                Width="1.15*"
+                                                MinWidth="84"
+                                                ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header>
+                                    <TextBlock Text="{DynamicResource MesDetail_HotspotCol_Panel}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{DynamicResource MesDetail_HotspotCol_Panel}"/>
+                                </DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+
+                            <DataGridTextColumn Binding="{Binding Pmnt}"
+                                                Width="0.82*"
+                                                MinWidth="60"
+                                                ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header>
+                                    <TextBlock Text="{DynamicResource MesDetail_HotspotCol_Pmnt}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{DynamicResource MesDetail_HotspotCol_Pmnt}"/>
+                                </DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+
+                            <DataGridTextColumn Binding="{Binding WorkStation}"
+                                                Width="0.50*"
+                                                MinWidth="40"
+                                                ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header>
+                                    <TextBlock Text="{DynamicResource MesDetail_HotspotCol_WorkStation}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{DynamicResource MesDetail_HotspotCol_WorkStation}"/>
+                                </DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+
+                            <DataGridTextColumn Binding="{Binding HitsInRegion}"
+                                                Width="0.45*"
+                                                MinWidth="36"
+                                                ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header>
+                                    <TextBlock Text="{DynamicResource MesDetail_HotspotCol_Hits}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{DynamicResource MesDetail_HotspotCol_Hits}"/>
+                                </DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+
+                            <DataGridTemplateColumn Width="0.76*"
+                                                    MinWidth="58"
+                                                    ClipboardContentBinding="{Binding TopDefectCode}">
+                                <DataGridTemplateColumn.Header>
+                                    <TextBlock Text="{DynamicResource MesDetail_HotspotCol_TopCode}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{DynamicResource MesDetail_HotspotCol_TopCode}"/>
+                                </DataGridTemplateColumn.Header>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="8" Height="8"
+                                                     VerticalAlignment="Center"
+                                                     Margin="0,0,6,0"
+                                                     Fill="{Binding TopGroupColorHex, Converter={StaticResource HexToFrozenBrushConverter}}"/>
+                                            <TextBlock Text="{Binding TopDefectCode}"
+                                                       ToolTip="{Binding TopDefectCode}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Binding="{Binding TimeFormatted}"
+                                                Width="1.10*"
+                                                MinWidth="94"
+                                                ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header>
+                                    <TextBlock Text="{DynamicResource MesDetail_HotspotCol_Time}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{DynamicResource MesDetail_HotspotCol_Time}"/>
+                                </DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ================================================================ -->
+        <!-- ROW 2: Footer Bar                                                -->
+        <!-- ================================================================ -->
+        <Grid Grid.Row="2" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0"
+                       Text="{DynamicResource ShiftHeatmap_ScopeHint}"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       FontSize="12"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       ToolTip="{DynamicResource ShiftHeatmap_ScopeHint}"
+                       Margin="0,0,12,0"/>
+
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center">
+                <Button Command="{Binding InspectHotspotPanelCommand}"
+                        CommandParameter="{Binding SelectedHotspotPanel}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        MinHeight="36"
+                        Padding="14,6"
+                        Margin="0,0,8,0"
+                        Content="{DynamicResource ShiftHeatmap_InspectPanelBtn}"
+                        ToolTip="{DynamicResource ShiftHeatmap_InspectPanelTooltip}"/>
+
+                <Button Command="{Binding CloseCommand}"
+                        MinHeight="36"
+                        Padding="14,6"
+                        IsCancel="True">
+                    <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                        <TextBlock Text="{DynamicResource MesDetail_CloseBtn}" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource KbdBadgeBorderStyle}">
+                            <TextBlock Text="ESC" Style="{StaticResource KbdBadgeTextStyle}"/>
+                        </Border>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

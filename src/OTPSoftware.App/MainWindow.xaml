@@ -1,0 +1,2135 @@
+<Window x:Class="OTPSoftware.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource Window_Title}"
+        Height="860" Width="1320" MinHeight="660" MinWidth="1020"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType"
+        Background="{StaticResource BgPrimaryBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI"
+        FontSize="13">
+
+    <Window.Resources>
+        <!-- Compact language selector pill button style -->
+        <Style x:Key="LangSwitchButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <!-- Global State 4 Loading Indicator (top 2px indeterminate bar when IsBusy=True) -->
+        <ProgressBar IsIndeterminate="{Binding IsBusy, Mode=OneWay}"
+                     Height="2"
+                     VerticalAlignment="Top"
+                     HorizontalAlignment="Stretch"
+                     Background="Transparent"
+                     Foreground="{StaticResource AccentCyanBrush}"
+                     IsHitTestVisible="False"
+                     Panel.ZIndex="20">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
+
+        <!-- ================================================================ -->
+        <!-- PRECISION TELEMETRY CONSOLE WORKSPACE                            -->
+        <!-- ================================================================ -->
+        <Grid Margin="14,10">
+            <Grid.RowDefinitions>
+                <!-- 0: Compact Top Bar + Collapsible Inline Paths Drawer -->
+                <RowDefinition Height="Auto"/>
+                <!-- 1: Compact Telemetry KPI Strip -->
+                <RowDefinition Height="Auto"/>
+                <!-- 2: Real-time Alert Banner -->
+                <RowDefinition Height="Auto"/>
+                <!-- 3: Filter & Export Bar -->
+                <RowDefinition Height="Auto"/>
+                <!-- 4: Main Tab Workspace (Log Records / Defect Trend Chart) -->
+                <RowDefinition Height="*"/>
+                <!-- 5: Footer Status & Camera Health Bar -->
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- ROW 0: Compact 1-Row Top Bar + Collapsible Machine Paths Drawer -->
+            <StackPanel Grid.Row="0" x:Name="grdHeaderRow" Margin="0,0,0,8">
+                <Border Background="{StaticResource SurfaceCardBrush}"
+                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="12,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left: Clean Brand Lockup (without decorative live badge) -->
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                            <Border Background="{StaticResource HeaderBrandGradientBrush}"
+                                    BorderBrush="{StaticResource AccentBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Width="36" Height="36"
+                                    Margin="0,0,10,0">
+                                <Path Data="{StaticResource IconLightningGeometry}"
+                                      Width="18" Height="18" Stretch="Uniform"
+                                      Fill="{StaticResource BrandIconFgBrush}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Header_AppTitle}"
+                                           FontSize="15"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <TextBlock x:Name="lblAppSubtitle"
+                                           Text="{Binding AppSubtitle}"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           MaxWidth="320"
+                                           Margin="0,1,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Center: Machine Toggle Pills + [Paths] Drawer Toggle Button -->
+                        <WrapPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,12,0">
+                            <ItemsControl x:Name="icMachinePills"
+                                          ItemsSource="{Binding MachineRows}"
+                                          IsEnabled="{Binding CanEditMachineConfig}"
+                                          VerticalAlignment="Center">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="6"
+                                                Padding="8,2"
+                                                MinHeight="36"
+                                                Margin="0,2,8,2"
+                                                BorderThickness="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{StaticResource SurfaceInputBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource BorderHairlineBrush}"/>
+                                                    <Style.Triggers>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding Enabled}" Value="True"/>
+                                                                <Condition Binding="{Binding LogPath}" Value=""/>
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+                                                            <Setter Property="Background" Value="{StaticResource WarningSubtleBgBrush}"/>
+                                                        </MultiDataTrigger>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding Enabled}" Value="True"/>
+                                                                <Condition Binding="{Binding LogPath}" Value="{x:Null}"/>
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+                                                            <Setter Property="Background" Value="{StaticResource WarningSubtleBgBrush}"/>
+                                                        </MultiDataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <CheckBox IsChecked="{Binding Enabled}"
+                                                          Tag="{Binding Name}"
+                                                          VerticalAlignment="Center"
+                                                          Margin="0,0,6,0"
+                                                          ToolTip="{Binding EnableToolTip}"/>
+                                                <Border Background="{Binding BgColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                                        BorderBrush="{Binding Color, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="4"
+                                                        Padding="7,2"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontSize="12"
+                                                               FontWeight="Bold"
+                                                               Foreground="{Binding Color, Converter={StaticResource HexToFrozenBrushConverter}}"/>
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Button x:Name="btnTogglePaths"
+                                    MinHeight="36"
+                                    Padding="10,4"
+                                    Margin="0,2,0,2"
+                                    FontSize="12.5"
+                                    ToolTip="{DynamicResource Header_PathsTooltip}"
+                                    Command="{Binding ToggleMachineConfigCommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsMachineConfigExpanded}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                    <Path Data="{StaticResource IconSettingsGeometry}"
+                                          Width="14" Height="14" Stretch="Uniform"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0"/>
+                                    <TextBlock Text="{DynamicResource Header_PathsBtn}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+
+                        <!-- Right: [Data] + [Start Real-time] + Language Switcher [EN | 中文 | VI] -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="btnLoadLog"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    MinHeight="36"
+                                    Padding="14,6"
+                                    Margin="0,0,8,0"
+                                    FontSize="13"
+                                    FontWeight="Bold"
+                                    ToolTip="{DynamicResource Header_DataTooltip}"
+                                    Command="{Binding LoadLogCommand}">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                                    <Grid Width="15" Height="15" VerticalAlignment="Center" Margin="0,0,7,0">
+                                        <Path Data="{StaticResource IconLoadLogGeometry}"
+                                              Width="15" Height="15" Stretch="Uniform"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                        <Path Data="{StaticResource IconRefreshGeometry}"
+                                              Width="15" Height="15" Stretch="Uniform"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              RenderTransformOrigin="0.5,0.5">
+                                            <Path.RenderTransform>
+                                                <RotateTransform Angle="0"/>
+                                            </Path.RenderTransform>
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding IsBusy}" Value="True"/>
+                                                                <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                                            </MultiDataTrigger.Conditions>
+                                                            <MultiDataTrigger.EnterActions>
+                                                                <BeginStoryboard x:Name="LoadSpinStoryboard">
+                                                                    <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="20">
+                                                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                         From="0" To="360" Duration="0:0:0.9"/>
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </MultiDataTrigger.EnterActions>
+                                                            <MultiDataTrigger.ExitActions>
+                                                                <StopStoryboard BeginStoryboardName="LoadSpinStoryboard"/>
+                                                            </MultiDataTrigger.ExitActions>
+                                                        </MultiDataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                    </Grid>
+                                    <TextBlock Text="{DynamicResource Header_DataBtn}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="btnToggleRealtime"
+                                    Margin="0,0,10,0"
+                                    MinHeight="36"
+                                    Padding="12,6"
+                                    FontSize="13"
+                                    FontWeight="Bold"
+                                    Command="{Binding ToggleRealtimeCommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Setter Property="Background" Value="{StaticResource PassTintBrush}"/>
+                                        <Setter Property="BorderBrush" Value="{StaticResource PassBorderBrush}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource PassTextBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRealtimeActive}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource FailTintBrush}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource FailBorderBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource FailTextBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                    <Ellipse Width="8" Height="8" Margin="0,0,7,0" VerticalAlignment="Center">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource PassBrush}"/>
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsRealtimeActive}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsRealtimeActive}" Value="True"/>
+                                                            <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <MultiDataTrigger.EnterActions>
+                                                            <BeginStoryboard x:Name="RealtimeBtnDotPulseStoryboard">
+                                                                <Storyboard RepeatBehavior="Forever" AutoReverse="True" Timeline.DesiredFrameRate="20">
+                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                                     From="1.0" To="0.3" Duration="0:0:0.85"/>
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </MultiDataTrigger.EnterActions>
+                                                        <MultiDataTrigger.ExitActions>
+                                                            <StopStoryboard BeginStoryboardName="RealtimeBtnDotPulseStoryboard"/>
+                                                        </MultiDataTrigger.ExitActions>
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <Path Width="14" Height="14" Stretch="Uniform"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0">
+                                        <Path.Style>
+                                            <Style TargetType="Path">
+                                                <Setter Property="Data" Value="{StaticResource IconPlayGeometry}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsRealtimeActive}" Value="True">
+                                                        <Setter Property="Data" Value="{StaticResource IconPauseGeometry}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
+                                    <TextBlock Text="{Binding RealtimeButtonText}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Border Background="{StaticResource SurfaceInputBrush}"
+                                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    MinHeight="36"
+                                    Padding="4,2"
+                                    VerticalAlignment="Center"
+                                    ToolTip="{DynamicResource Header_LangTooltip}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconGlobeGeometry}"
+                                          Style="{StaticResource VectorIconPathStyle}"
+                                          Width="14" Height="14"
+                                          Fill="{StaticResource AccentCyanBrush}"
+                                          Margin="4,0,4,0"/>
+                                    <Button x:Name="btnLangEn"
+                                            Content="EN"
+                                            Command="{Binding SetLanguageCommand}"
+                                            CommandParameter="en">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource LangSwitchButtonStyle}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLanguageEn}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Border Width="1" Height="12" Background="{StaticResource BorderHairlineBrush}" Margin="2,0"/>
+                                    <Button x:Name="btnLangZh"
+                                            Content="中文"
+                                            Command="{Binding SetLanguageCommand}"
+                                            CommandParameter="zh">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource LangSwitchButtonStyle}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLanguageZh}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Border Width="1" Height="12" Background="{StaticResource BorderHairlineBrush}" Margin="2,0"/>
+                                    <Button x:Name="btnLangVi"
+                                            Content="VI"
+                                            Command="{Binding SetLanguageCommand}"
+                                            CommandParameter="vi">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource LangSwitchButtonStyle}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLanguageVi}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Collapsible Machine Log Configuration Drawer (OTP / UnLoad / MES) -->
+                <Border x:Name="bdrMachineConfigDrawer"
+                        Visibility="{Binding IsMachineConfigExpanded, Converter={StaticResource BoolToVis}}"
+                        Background="{StaticResource SurfaceCardBrush}"
+                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="12,8"
+                        Margin="0,6,0,0">
+                    <ScrollViewer MaxHeight="132"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="icMachines"
+                                      ItemsSource="{Binding MachineRows}"
+                                      IsEnabled="{Binding CanEditMachineConfig}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="6"
+                                            Padding="8,4"
+                                            Margin="0,0,0,4"
+                                            BorderThickness="1">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{StaticResource SurfaceInputBrush}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource BorderHairlineBrush}"/>
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Enabled}" Value="True"/>
+                                                            <Condition Binding="{Binding LogPath}" Value=""/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+                                                        <Setter Property="Background" Value="{StaticResource WarningSubtleBgBrush}"/>
+                                                    </MultiDataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Enabled}" Value="True"/>
+                                                            <Condition Binding="{Binding LogPath}" Value="{x:Null}"/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+                                                        <Setter Property="Background" Value="{StaticResource WarningSubtleBgBrush}"/>
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="1.1*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="1*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="1*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox Grid.Column="0"
+                                                      IsChecked="{Binding Enabled}"
+                                                      Tag="{Binding Name}"
+                                                      VerticalAlignment="Center"
+                                                      Margin="4,0,8,0"
+                                                      ToolTip="{Binding EnableToolTip}"/>
+                                            <Border Grid.Column="1"
+                                                    Background="{Binding BgColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                                    BorderBrush="{Binding Color, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    Padding="8,2"
+                                                    Margin="0,0,10,0"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}"
+                                                           FontSize="12"
+                                                           FontWeight="Bold"
+                                                           Foreground="{Binding Color, Converter={StaticResource HexToFrozenBrushConverter}}"/>
+                                            </Border>
+
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{DynamicResource Header_OtpLabel}"
+                                                       FontSize="12"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,4,0"/>
+                                            <TextBox Grid.Column="3"
+                                                     Text="{Binding LogPath, UpdateSourceTrigger=LostFocus}"
+                                                     Tag="OTP"
+                                                     BorderThickness="0"
+                                                     Background="Transparent"
+                                                     Padding="4,4"
+                                                     FontSize="12.5"
+                                                     ToolTip="{Binding PathToolTip}"/>
+                                            <Button Grid.Column="4"
+                                                    Tag="OTP"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    MinWidth="36" MinHeight="36"
+                                                    Padding="6"
+                                                    Margin="4,0,0,0"
+                                                    ToolTip="{DynamicResource Header_SelectOtpTooltip}"
+                                                    Command="{Binding BrowseLogCommand}"
+                                                    CommandParameter="OTP">
+                                                <Path Data="{StaticResource IconFolderGeometry}"
+                                                      Width="14" Height="14" Stretch="Uniform"
+                                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"
+                                                      IsHitTestVisible="False"/>
+                                            </Button>
+
+                                            <Border Grid.Column="5"
+                                                    Width="1"
+                                                    Background="{StaticResource BorderHairlineBrush}"
+                                                    Margin="8,4"/>
+
+                                            <TextBlock Grid.Column="6"
+                                                       Text="{DynamicResource Header_UnloadLabel}"
+                                                       FontSize="12"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource PassTextBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,4,0"/>
+                                            <TextBox Grid.Column="7"
+                                                     Text="{Binding UnloadLogPath, UpdateSourceTrigger=LostFocus}"
+                                                     Tag="UNLOAD"
+                                                     BorderThickness="0"
+                                                     Background="Transparent"
+                                                     Padding="4,4"
+                                                     FontSize="12.5"
+                                                     ToolTip="{Binding UnloadPathToolTip}"/>
+                                            <Button Grid.Column="8"
+                                                    Tag="UNLOAD"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    MinWidth="36" MinHeight="36"
+                                                    Padding="6"
+                                                    Margin="4,0,0,0"
+                                                    ToolTip="{DynamicResource Header_SelectUnloadTooltip}"
+                                                    Command="{Binding BrowseLogCommand}"
+                                                    CommandParameter="UNLOAD">
+                                                <Path Data="{StaticResource IconFolderGeometry}"
+                                                      Width="14" Height="14" Stretch="Uniform"
+                                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"
+                                                      IsHitTestVisible="False"/>
+                                            </Button>
+
+                                            <Border Grid.Column="9"
+                                                    Width="1"
+                                                    Background="{StaticResource BorderHairlineBrush}"
+                                                    Margin="8,4"/>
+
+                                            <TextBlock Grid.Column="10"
+                                                       Text="{DynamicResource Header_MesLabel}"
+                                                       FontSize="12"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource AccentCyanBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,4,0"/>
+                                            <TextBox Grid.Column="11"
+                                                     Text="{Binding MesLogPath, UpdateSourceTrigger=LostFocus}"
+                                                     Tag="MES"
+                                                     BorderThickness="0"
+                                                     Background="Transparent"
+                                                     Padding="4,4"
+                                                     FontSize="12.5"
+                                                     ToolTip="{Binding MesPathToolTip}"/>
+                                            <Button Grid.Column="12"
+                                                    Tag="MES"
+                                                    Style="{StaticResource AccentOutlineButtonStyle}"
+                                                    MinWidth="36" MinHeight="36"
+                                                    Padding="6"
+                                                    Margin="4,0,0,0"
+                                                    ToolTip="{DynamicResource Header_SelectMesTooltip}"
+                                                    Command="{Binding BrowseLogCommand}"
+                                                    CommandParameter="MES">
+                                                <Path Data="{StaticResource IconFolderGeometry}"
+                                                      Width="14" Height="14" Stretch="Uniform"
+                                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"
+                                                      IsHitTestVisible="False"/>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </StackPanel>
+
+            <!-- ROW 1: Compact Telemetry KPI Strip (~62px, Tabular Numerals & Semantic Accent Bars) -->
+            <Grid Grid.Row="1" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="0.9*"/>
+                    <ColumnDefinition Width="0.9*"/>
+                    <ColumnDefinition Width="1.15*"/>
+                    <ColumnDefinition Width="2.05*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Metric Card 1: TOTAL UNITS -->
+                <Border Grid.Column="0"
+                        Background="{StaticResource SurfaceCardBrush}"
+                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Margin="0,0,6,0"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource AccentBrush}"/>
+                        <Grid Margin="12,6,10,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0"
+                                       Text="{DynamicResource Kpi_TotalUnits}"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{DynamicResource Kpi_TotalUnits}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <TextBlock Grid.Row="0" Grid.Column="1"
+                                       Text="{Binding ShiftTargetText}"
+                                       ToolTip="{Binding ShiftTargetText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="10.5"
+                                       MaxWidth="136"
+                                       Margin="6,0,0,0"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="lblTotalItems"
+                                       Grid.Row="1" Grid.ColumnSpan="2"
+                                       Text="{Binding TotalItemsText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="20"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       Margin="0,2,0,4"/>
+                            <ProgressBar Grid.Row="2" Grid.ColumnSpan="2"
+                                         Minimum="0" Maximum="100"
+                                         Value="{Binding ShiftProgressPercent, Mode=OneWay}"
+                                         Height="3"
+                                         Background="{StaticResource SurfaceInputBrush}"
+                                         Foreground="{StaticResource AccentBrush}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Metric Card 2: PASS (OK) -->
+                <Border Grid.Column="1"
+                        Background="{StaticResource SurfaceCardBrush}"
+                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Margin="0,0,6,0"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource PassBrush}"/>
+                        <Grid Margin="12,6,10,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
+                                       Text="{DynamicResource Kpi_PassOk}"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{DynamicResource Kpi_PassOk}"
+                                       Foreground="{StaticResource PassTextBrush}"/>
+                            <TextBlock x:Name="lblOkItems"
+                                       Grid.Row="1" Grid.Column="0"
+                                       Text="{Binding OkItemsText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="20"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Bottom"
+                                       Foreground="{StaticResource PassTextBrush}"
+                                       Margin="0,2,0,0"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1"
+                                       Text="{DynamicResource Kpi_WithinSpec}"
+                                       FontSize="11"
+                                       VerticalAlignment="Bottom"
+                                       HorizontalAlignment="Right"
+                                       Margin="6,0,0,2"
+                                       MaxWidth="110"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{DynamicResource Kpi_WithinSpec}"
+                                       Foreground="{StaticResource TextMutedBrush}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Metric Card 3: FAIL (NG) -->
+                <Border Grid.Column="2"
+                        Background="{StaticResource SurfaceCardBrush}"
+                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Margin="0,0,6,0"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource FailBrush}"/>
+                        <Grid Margin="12,6,10,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
+                                       Text="{DynamicResource Kpi_FailNg}"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{DynamicResource Kpi_FailNg}"
+                                       Foreground="{StaticResource FailTextBrush}"/>
+                            <TextBlock x:Name="lblNgItems"
+                                       Grid.Row="1" Grid.Column="0"
+                                       Text="{Binding NgItemsText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="20"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Bottom"
+                                       Foreground="{StaticResource FailTextBrush}"
+                                       Margin="0,2,0,0"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1"
+                                       Text="{DynamicResource Kpi_RejectedPanels}"
+                                       FontSize="11"
+                                       VerticalAlignment="Bottom"
+                                       HorizontalAlignment="Right"
+                                       Margin="6,0,0,2"
+                                       MaxWidth="110"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{DynamicResource Kpi_RejectedPanels}"
+                                       Foreground="{StaticResource TextMutedBrush}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Metric Card 4: DEFECT RATE & FPY YIELD RATE -->
+                <Border Grid.Column="3"
+                        Background="{StaticResource SurfaceCardBrush}"
+                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Margin="0,0,6,0"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource WarningBrush}"/>
+                        <Grid Margin="12,6,10,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0"
+                                       Text="{DynamicResource Kpi_DefectRate}"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{DynamicResource Kpi_DefectRate}"
+                                       Foreground="{StaticResource WarningTextBrush}"/>
+                            <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="6,0,0,0">
+                                <TextBlock Text="{DynamicResource Kpi_FpyPrefix}"
+                                           FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource PassTextBrush}"/>
+                                <TextBlock Text="{Binding FpyRateText}"
+                                           Style="{StaticResource TabularTextStyle}"
+                                           FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource PassTextBrush}"/>
+                            </StackPanel>
+                            <TextBlock x:Name="lblNgRate"
+                                       Grid.Row="1" Grid.Column="0"
+                                       Text="{Binding NgRateText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="20"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource WarningTextBrush}"
+                                       Margin="0,2,0,4"/>
+                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="6,0,0,4">
+                                <TextBlock Text="{DynamicResource Kpi_YieldStatusPrefix}"
+                                           FontSize="11"
+                                           Foreground="{StaticResource TextMutedBrush}"/>
+                                <TextBlock Text="{Binding KpiAlertLevel}"
+                                           FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="{Binding KpiHeroRateFg, Converter={StaticResource HexToFrozenBrushConverter}}"/>
+                            </StackPanel>
+                            <ProgressBar Grid.Row="2" Grid.ColumnSpan="2"
+                                         Minimum="0" Maximum="100"
+                                         Value="{Binding FpyRate, Mode=OneWay}"
+                                         Height="3"
+                                         Background="{StaticResource SurfaceInputBrush}"
+                                         Foreground="{Binding KpiHeroRateFg, Converter={StaticResource HexToFrozenBrushConverter}}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Metric Card 5: OTP DEFECT DETAILS -->
+                <Border Grid.Column="4"
+                        Background="{StaticResource SurfaceCardBrush}"
+                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource AccentCyanBrush}"/>
+                        <Grid Margin="12,6,10,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
+                                       Text="{DynamicResource Kpi_DefectDetails}"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{DynamicResource Kpi_DefectDetails}"
+                                       Margin="0,0,0,4"
+                                       Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <UniformGrid Grid.Row="1" Grid.ColumnSpan="2" Columns="4">
+                                <Border Background="{StaticResource SurfaceInputBrush}"
+                                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="6,3"
+                                        Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="XYLV"
+                                                       FontSize="10.5"
+                                                       FontWeight="Bold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       Margin="0,0,4,0"/>
+                                            <TextBlock x:Name="lblXylvCount"
+                                                       Grid.Column="1"
+                                                       Text="{Binding XylvCountText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Right"
+                                                       Foreground="{StaticResource FailTextBrush}"/>
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding XylvShareText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="10.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource FailTextBrush}"
+                                                       VerticalAlignment="Bottom"
+                                                       Margin="4,0,0,0"/>
+                                        </Grid>
+                                        <Border Height="3" CornerRadius="1.5" Background="{StaticResource SurfaceElevatedBrush}" ClipToBounds="True">
+                                            <Border CornerRadius="1.5" Background="{StaticResource FailBrush}" RenderTransformOrigin="0,0.5">
+                                                <Border.RenderTransform>
+                                                    <ScaleTransform ScaleX="{Binding XylvShareRatio}" ScaleY="1"/>
+                                                </Border.RenderTransform>
+                                            </Border>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{StaticResource SurfaceInputBrush}"
+                                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="6,3"
+                                        Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="POWERON"
+                                                       FontSize="10.5"
+                                                       FontWeight="Bold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       Margin="0,0,4,0"/>
+                                            <TextBlock x:Name="lblPowerOnCount"
+                                                       Grid.Column="1"
+                                                       Text="{Binding PowerOnCountText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Right"
+                                                       Foreground="{StaticResource WarningTextBrush}"/>
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding PowerOnShareText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="10.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource WarningTextBrush}"
+                                                       VerticalAlignment="Bottom"
+                                                       Margin="4,0,0,0"/>
+                                        </Grid>
+                                        <Border Height="3" CornerRadius="1.5" Background="{StaticResource SurfaceElevatedBrush}" ClipToBounds="True">
+                                            <Border CornerRadius="1.5" Background="{StaticResource WarningTextBrush}" RenderTransformOrigin="0,0.5">
+                                                <Border.RenderTransform>
+                                                    <ScaleTransform ScaleX="{Binding PowerOnShareRatio}" ScaleY="1"/>
+                                                </Border.RenderTransform>
+                                            </Border>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{StaticResource SurfaceInputBrush}"
+                                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="6,3"
+                                        Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="POWEROFF"
+                                                       FontSize="10.5"
+                                                       FontWeight="Bold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       Margin="0,0,4,0"/>
+                                            <TextBlock x:Name="lblPowerOffCount"
+                                                       Grid.Column="1"
+                                                       Text="{Binding PowerOffCountText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Right"
+                                                       Foreground="{StaticResource PowerOffAccentBrush}"/>
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding PowerOffShareText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="10.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource PowerOffAccentBrush}"
+                                                       VerticalAlignment="Bottom"
+                                                       Margin="4,0,0,0"/>
+                                        </Grid>
+                                        <Border Height="3" CornerRadius="1.5" Background="{StaticResource SurfaceElevatedBrush}" ClipToBounds="True">
+                                            <Border CornerRadius="1.5" Background="{StaticResource PowerOffAccentBrush}" RenderTransformOrigin="0,0.5">
+                                                <Border.RenderTransform>
+                                                    <ScaleTransform ScaleX="{Binding PowerOffShareRatio}" ScaleY="1"/>
+                                                </Border.RenderTransform>
+                                            </Border>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{StaticResource SurfaceInputBrush}"
+                                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="6,3">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="FLICKER"
+                                                       FontSize="10.5"
+                                                       FontWeight="Bold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       Margin="0,0,4,0"/>
+                                            <TextBlock x:Name="lblFlickerCount"
+                                                       Grid.Column="1"
+                                                       Text="{Binding FlickerCountText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Right"
+                                                       Foreground="{StaticResource AccentCyanBrush}"/>
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding FlickerShareText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="10.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AccentCyanBrush}"
+                                                       VerticalAlignment="Bottom"
+                                                       Margin="4,0,0,0"/>
+                                        </Grid>
+                                        <Border Height="3" CornerRadius="1.5" Background="{StaticResource SurfaceElevatedBrush}" ClipToBounds="True">
+                                            <Border CornerRadius="1.5" Background="{StaticResource AccentCyanBrush}" RenderTransformOrigin="0,0.5">
+                                                <Border.RenderTransform>
+                                                    <ScaleTransform ScaleX="{Binding FlickerShareRatio}" ScaleY="1"/>
+                                                </Border.RenderTransform>
+                                            </Border>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ROW 2: Real-time Alert Banner (collapsed until IsAlertVisible) -->
+            <Border Grid.Row="2"
+                    x:Name="bdrAlert"
+                    Background="{Binding AlertBackground, Converter={StaticResource HexToFrozenBrushConverter}}"
+                    BorderBrush="{Binding AlertBorderBrush, Converter={StaticResource HexToFrozenBrushConverter}}"
+                    BorderThickness="1.5"
+                    CornerRadius="8"
+                    Padding="14,6"
+                    Margin="0,0,0,8">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsAlertVisible}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                               x:Name="lblAlertTitle"
+                               Text="{Binding AlertTitle}"
+                               ToolTip="{Binding AlertTitle}"
+                               TextTrimming="CharacterEllipsis"
+                               MaxWidth="280"
+                               FontSize="13"
+                               FontWeight="Bold"
+                               Foreground="{Binding AlertTitleColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                               Margin="0,0,12,0"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1"
+                               x:Name="txtAlertMessage"
+                               Text="{Binding AlertMessage}"
+                               ToolTip="{Binding AlertMessage}"
+                               Style="{StaticResource TabularTextStyle}"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="13"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <Button x:Name="btnInspectAlert"
+                                Style="{StaticResource AccentOutlineButtonStyle}"
+                                MinHeight="36"
+                                Padding="12,4"
+                                Margin="0,0,8,0"
+                                FontSize="12.5"
+                                FontWeight="Bold"
+                                ToolTip="{DynamicResource Alert_InspectTooltip}"
+                                Command="{Binding InspectLatestNgCommand}">
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                <Path Style="{StaticResource VectorIconPathStyle}"
+                                      Data="{StaticResource IconInspectGeometry}"
+                                      Width="13" Height="13"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Alert_InspectBtn}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnDismissAlert"
+                                Style="{StaticResource DangerButtonStyle}"
+                                MinHeight="36"
+                                Padding="12,4"
+                                FontSize="12.5"
+                                FontWeight="Bold"
+                                Command="{Binding DismissAlertCommand}">
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                <Path Style="{StaticResource VectorIconPathStyle}"
+                                      Data="{StaticResource IconCloseGeometry}"
+                                      Width="12" Height="12"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Alert_DismissBtn}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ROW 3: Filter & Export Bar (Left: Segmented Status + Filters + Presets | Right: Exports) -->
+            <Border Grid.Row="3"
+                    x:Name="bdrFilterBar"
+                    Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10,6"
+                    Margin="0,0,0,8">
+
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- ZONE 1 (LEFT): Segmented Status, Machine, PMNT, Panel, Shift/Today Presets, More Filters, Clear -->
+                        <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                        <!-- Segmented Status Filter Pills: All | NG | OK -->
+                        <StackPanel Orientation="Horizontal" Margin="0,2,10,2" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Filter_Status}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="12.5"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                            <Border Background="{StaticResource SurfaceInputBrush}"
+                                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="2"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="btnStatusAll"
+                                            MinHeight="36"
+                                            Padding="10,2"
+                                            FontSize="12.5"
+                                            Content="{DynamicResource Filter_StatusAll}"
+                                            Command="{Binding SetStatusFilterCommand}"
+                                            CommandParameter="0">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SegmentedItemButtonStyle}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsStatusAll}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                                        <Setter Property="FontWeight" Value="Bold"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button x:Name="btnStatusNg"
+                                            MinHeight="36"
+                                            Padding="10,2"
+                                            Margin="2,0"
+                                            FontSize="12.5"
+                                            Content="{DynamicResource Filter_StatusNgShort}"
+                                            Command="{Binding SetStatusFilterCommand}"
+                                            CommandParameter="1">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SegmentedItemButtonStyle}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsStatusNgOnly}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource FailTintBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource FailBorderBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource FailTextBrush}"/>
+                                                        <Setter Property="FontWeight" Value="Bold"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button x:Name="btnStatusOk"
+                                            MinHeight="36"
+                                            Padding="10,2"
+                                            FontSize="12.5"
+                                            Content="{DynamicResource Filter_StatusOkShort}"
+                                            Command="{Binding SetStatusFilterCommand}"
+                                            CommandParameter="2">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SegmentedItemButtonStyle}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsStatusOkOnly}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource PassTintBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource PassBorderBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource PassTextBrush}"/>
+                                                        <Setter Property="FontWeight" Value="Bold"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Source Machine Filter -->
+                        <StackPanel Orientation="Horizontal" Margin="0,2,10,2" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Filter_Machine}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="12.5"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                            <ComboBox x:Name="cmbSourceFilter"
+                                      MinWidth="124"
+                                      MinHeight="36"
+                                      FontSize="12.5"
+                                      ItemsSource="{Binding SourceFilterItems}"
+                                      SelectedIndex="{Binding SelectedSourceIndex, Mode=TwoWay}"/>
+                        </StackPanel>
+
+                        <!-- Search PMNT -->
+                        <StackPanel Orientation="Horizontal" Margin="0,2,10,2" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Filter_Pmnt}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="12.5"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                            <TextBox x:Name="txtSearchPMNT"
+                                     Width="96"
+                                     MinHeight="36"
+                                     FontSize="12.5"
+                                     Text="{Binding SearchPmnt, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="{DynamicResource Filter_PmntTooltip}"/>
+                        </StackPanel>
+
+                        <!-- Search Panel -->
+                        <StackPanel Orientation="Horizontal" Margin="0,2,10,2" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Filter_Panel}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="12.5"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                            <TextBox x:Name="txtSearchPanel"
+                                     Width="112"
+                                     MinHeight="36"
+                                     FontSize="12.5"
+                                     Text="{Binding SearchPanel, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="{DynamicResource Filter_PanelTooltip}"/>
+                        </StackPanel>
+
+                        <!-- Shift & Today Quick Presets (toggleable RAM filters) -->
+                        <Button x:Name="btnPresetShift"
+                                MinHeight="36"
+                                Margin="0,2,6,2"
+                                Padding="10,4"
+                                FontSize="12.5"
+                                Content="{DynamicResource Filter_PresetShiftBtn}"
+                                ToolTip="{DynamicResource Filter_PresetShiftTooltip}"
+                                Command="{Binding ApplyCurrentShiftFilterCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsShiftFilterActive}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button x:Name="btnPresetToday"
+                                MinHeight="36"
+                                Margin="0,2,10,2"
+                                Padding="10,4"
+                                FontSize="12.5"
+                                Content="{DynamicResource Filter_PresetTodayBtn}"
+                                ToolTip="{DynamicResource Filter_PresetTodayTooltip}"
+                                Command="{Binding ApplyTodayFilterCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsTodayFilterActive}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+
+                        <!-- Advanced Filters Toggle -->
+                        <Button x:Name="btnToggleAdvancedFilters"
+                                MinHeight="36"
+                                Margin="0,2,8,2"
+                                Padding="10,4"
+                                FontSize="12.5"
+                                ToolTip="{DynamicResource Filter_AdvancedTooltip}"
+                                Command="{Binding ToggleAdvancedFiltersCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsAdvancedFiltersExpanded}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasActiveAdvancedFilters}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource AccentTintBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                <Path Data="{StaticResource IconSettingsGeometry}"
+                                      Width="14" Height="14" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,6,0"/>
+                                <TextBlock Text="{Binding AdvancedFilterButtonText}" VerticalAlignment="Center"/>
+                                <Path Data="M 0,0 L 4,4 L 8,0 Z"
+                                      Width="8" Height="5" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      VerticalAlignment="Center"
+                                      Margin="6,1,0,0"
+                                      RenderTransformOrigin="0.5,0.5">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="RenderTransform">
+                                                <Setter.Value>
+                                                    <RotateTransform Angle="0"/>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsAdvancedFiltersExpanded}" Value="True">
+                                                    <Setter Property="RenderTransform">
+                                                        <Setter.Value>
+                                                            <RotateTransform Angle="180"/>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Clear Filter -->
+                        <Button x:Name="btnClearFilter"
+                                Style="{StaticResource GhostButtonStyle}"
+                                MinHeight="36"
+                                Margin="0,2,4,2"
+                                Padding="10,4"
+                                FontSize="12.5"
+                                ToolTip="{DynamicResource Filter_ClearTooltip}"
+                                Command="{Binding ClearFilterCommand}">
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                <Path Data="{StaticResource IconFilterClearGeometry}"
+                                      Width="14" Height="14" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Filter_ClearBtn}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+
+                    <!-- ZONE 2 (RIGHT): Standalone Analysis Windows -->
+                    <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="10,0,0,0">
+                        <Button x:Name="btnOpenErrorTrendChart"
+                                Style="{StaticResource AccentOutlineButtonStyle}"
+                                MinHeight="36"
+                                Margin="0,2,8,2"
+                                Padding="12,4"
+                                FontSize="12.5"
+                                Command="{Binding OpenErrorTrendChartCommand}"
+                                ToolTip="{DynamicResource Main_ErrorTrendChartTooltip}">
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                <Path Data="{StaticResource IconTrendChartGeometry}"
+                                      Width="14" Height="14" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Main_ErrorTrendChartBtn}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="btnOpenShiftHeatmap"
+                                Style="{StaticResource AccentOutlineButtonStyle}"
+                                MinHeight="36"
+                                Margin="0,2,0,2"
+                                Padding="12,4"
+                                FontSize="12.5"
+                                Command="{Binding OpenShiftHeatmapCommand}"
+                                ToolTip="{DynamicResource Main_ShiftHeatmapTooltip}">
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                <Path Data="{StaticResource IconHeatmapGeometry}"
+                                      Width="14" Height="14" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Main_ShiftHeatmapBtn}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                </Grid>
+
+                <!-- Collapsible Advanced Filter Drawer (API Outcome, OTP Error, API Defect Code) -->
+                <Border x:Name="bdrAdvancedFilterDrawer"
+                        Visibility="{Binding IsAdvancedFiltersExpanded, Converter={StaticResource BoolToVis}}"
+                        Background="{StaticResource SurfaceInputBrush}"
+                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,6"
+                        Margin="0,6,0,0">
+                    <WrapPanel VerticalAlignment="Center">
+                        <!-- API / AOI Outcome Filter -->
+                        <StackPanel Orientation="Horizontal" Margin="0,2,12,2" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Filter_ApiResult}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="12.5"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                            <ComboBox x:Name="cmbApiFilter"
+                                      MinWidth="156"
+                                      MinHeight="36"
+                                      FontSize="12.5"
+                                      SelectedIndex="{Binding SelectedApiFilterIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="{DynamicResource Filter_ApiAll}"/>
+                                <ComboBoxItem Content="{DynamicResource Filter_ApiNg}"/>
+                                <ComboBoxItem Content="{DynamicResource Filter_ApiOk}"/>
+                                <ComboBoxItem Content="{DynamicResource Filter_ApiEscape}"/>
+                                <ComboBoxItem Content="{DynamicResource Filter_ApiAnyNg}"/>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <!-- OTP Error Type Filter -->
+                        <StackPanel Orientation="Horizontal" Margin="0,2,12,2" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Filter_OtpDefect}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="12.5"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                            <ComboBox x:Name="cmbDefectTypeFilter"
+                                      MinWidth="126"
+                                      MinHeight="36"
+                                      FontSize="12.5"
+                                      SelectedIndex="{Binding SelectedDefectTypeIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="{DynamicResource Filter_OtpDefectAll}"/>
+                                <ComboBoxItem Content="XYLV"/>
+                                <ComboBoxItem Content="POWERON"/>
+                                <ComboBoxItem Content="POWEROFF"/>
+                                <ComboBoxItem Content="FLICKER"/>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <!-- API Defect / Abnormal Code Search -->
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,2" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Filter_ApiDefectCode}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="12.5"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                            <TextBox x:Name="txtSearchApiCode"
+                                     Width="128"
+                                     MinHeight="36"
+                                     FontSize="12.5"
+                                     Text="{Binding SearchApiDefectCode, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="{DynamicResource Filter_ApiDefectCodeTooltip}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- ROW 4: Main Log Records Workspace -->
+            <Border Grid.Row="4"
+                    Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="16,12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- DataGrid Toolbar Options -->
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                    <CheckBox x:Name="chkAutoScroll"
+                                              Content="{DynamicResource Tab_AutoScroll}"
+                                              IsChecked="{Binding AutoScroll, Mode=TwoWay}"
+                                              FontSize="12.5"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,16,0"/>
+                                    <CheckBox x:Name="chkSoundAlert"
+                                              Content="{DynamicResource Tab_SoundAlert}"
+                                              IsChecked="{Binding SoundAlert, Mode=TwoWay}"
+                                              FontSize="12.5"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,16,0"/>
+                                    <CheckBox x:Name="chkShowBluCol"
+                                              Content="{DynamicResource Tab_ShowBluCol}"
+                                              IsChecked="{Binding IsBluColumnVisible, Mode=TwoWay}"
+                                              FontSize="12.5"
+                                              VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                        <Path Data="{StaticResource IconInfoGeometry}"
+                                              Style="{StaticResource VectorIconPathStyle}"
+                                              Width="14" Height="14"
+                                              Fill="{StaticResource AccentCyanBrush}"
+                                              Margin="0,0,6,0"/>
+                                        <TextBlock Text="{DynamicResource Tab_GridHintPrefix}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource TextMutedBrush}"
+                                                   VerticalAlignment="Center"/>
+                                        <Border Style="{StaticResource KbdBadgeBorderStyle}" Margin="6,0,6,0">
+                                            <TextBlock Text="Ctrl+C" Style="{StaticResource KbdBadgeTextStyle}" FontSize="11"/>
+                                        </Border>
+                                        <TextBlock Text="{DynamicResource Tab_GridHintSuffix}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource TextMutedBrush}"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <Border Background="{StaticResource SurfaceInputBrush}"
+                                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="8,4"
+                                        DockPanel.Dock="Right"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                    <TextBlock x:Name="lblFilteredCount"
+                                               Text="{Binding FilteredCountText}"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource AccentCyanBrush}"/>
+                                </Border>
+                            </DockPanel>
+
+                            <!-- Flattened High-FPS Virtualized DataGrid + Loading/Empty Overlays -->
+                            <Grid Grid.Row="1">
+                                <DataGrid x:Name="dgResults"
+                                          ItemsSource="{Binding DisplayList}"
+                                          SelectedItem="{Binding SelectedResultItem, Mode=TwoWay}"
+                                          CanUserSortColumns="False"
+                                          RowHeight="32"
+                                          EnableRowVirtualization="True"
+                                          EnableColumnVirtualization="True"
+                                          VirtualizingPanel.IsVirtualizing="True"
+                                          VirtualizingPanel.VirtualizationMode="Recycling"
+                                          VirtualizingPanel.ScrollUnit="Pixel"
+                                          VirtualizingPanel.CacheLength="2,2"
+                                          VirtualizingPanel.CacheLengthUnit="Page"
+                                          ScrollViewer.IsDeferredScrollingEnabled="False">
+                                    <DataGrid.CommandBindings>
+                                        <CommandBinding Command="ApplicationCommands.SelectAll"
+                                                        CanExecute="OnResultsSelectAllCanExecute"
+                                                        Executed="OnResultsSelectAllExecuted"/>
+                                        <CommandBinding Command="ApplicationCommands.Copy"
+                                                        CanExecute="OnResultsCopyCanExecute"
+                                                        Executed="OnResultsCopyExecuted"/>
+                                    </DataGrid.CommandBindings>
+                                    <DataGrid.ContextMenu>
+                                        <ContextMenu x:Name="cmResults">
+                                            <MenuItem x:Name="cmiCopyCell" Header="{Binding GridActions.CopyCellHeader}" IsEnabled="{Binding GridActions.IsCopyCellEnabled}" FontWeight="Bold" Command="{Binding CopyCellCommand}"/>
+                                            <MenuItem x:Name="cmiCopyRow" Header="{Binding GridActions.CopyRowHeader}" InputGestureText="Ctrl+C" Command="{Binding CopyRowCommand}"/>
+                                            <MenuItem x:Name="cmiCopyRowWithHeader" Header="{Binding GridActions.CopyRowWithHeaderHeader}" InputGestureText="Ctrl+Shift+C" Command="{Binding CopyRowWithHeaderCommand}"/>
+                                            <Separator/>
+                                            <MenuItem x:Name="cmiCopyPanel" Header="{Binding GridActions.CopyPanelHeader}" IsEnabled="{Binding GridActions.IsCopyPanelEnabled}" Command="{Binding CopyPanelCommand}"/>
+                                            <MenuItem x:Name="cmiCopyBlu" Header="{Binding GridActions.CopyBluHeader}" IsEnabled="{Binding GridActions.IsCopyBluEnabled}" Command="{Binding CopyBluCommand}"/>
+                                            <MenuItem x:Name="cmiCopyPMNT" Header="{Binding GridActions.CopyPmntHeader}" IsEnabled="{Binding GridActions.IsCopyPmntEnabled}" Command="{Binding CopyPmntCommand}"/>
+                                            <Separator/>
+                                            <MenuItem x:Name="cmiFilterPMNT" Header="{Binding GridActions.FilterPmntHeader}" IsEnabled="{Binding GridActions.IsFilterPmntEnabled}" Command="{Binding FilterCurrentPmntCommand}"/>
+                                            <MenuItem x:Name="cmiFilterPanel" Header="{Binding GridActions.FilterPanelHeader}" IsEnabled="{Binding GridActions.IsFilterPanelEnabled}" Command="{Binding FilterCurrentPanelCommand}"/>
+                                            <Separator/>
+                                            <MenuItem x:Name="cmiOpenImagesBoth" Header="{Binding GridActions.OpenImagesBothHeader}" IsEnabled="{Binding GridActions.IsOpenImagesBothEnabled}" FontWeight="Bold" Command="{Binding OpenImagesBothCommand}"/>
+                                        </ContextMenu>
+                                    </DataGrid.ContextMenu>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="#"
+                                                            Binding="{Binding No}"
+                                                            Width="56"
+                                                            ElementStyle="{StaticResource TabularDataGridTextStyle}"/>
+                                        <!-- Source Machine Column (Flattened: single Border + TextBlock) -->
+                                        <DataGridTemplateColumn Width="112"
+                                                                MinWidth="104"
+                                                                ClipboardContentBinding="{Binding Source}">
+                                            <DataGridTemplateColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_Source}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellStyle>
+                                                <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                                    <Setter Property="Padding" Value="6,4"/>
+                                                </Style>
+                                            </DataGridTemplateColumn.CellStyle>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border CornerRadius="4"
+                                                            Padding="7,2"
+                                                            HorizontalAlignment="Left"
+                                                            Background="{Binding SourceBg, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                                            BorderBrush="{Binding SourceFg, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                                            BorderThickness="1">
+                                                        <TextBlock Text="{Binding Source}"
+                                                                   Foreground="{Binding SourceFg, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                                                   FontWeight="Bold"
+                                                                   FontSize="11"/>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Binding="{Binding TimeFormatted}"
+                                                            Width="148"
+                                                            ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_Timestamp}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Binding="{Binding PMNT}"
+                                                            Width="112"
+                                                            MinWidth="104"
+                                                            ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_PmntCode}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Binding="{Binding RunDisplay}"
+                                                            Width="78"
+                                                            ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_Run}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Binding="{Binding PanelName}"
+                                                            Width="1.2*"
+                                                            MinWidth="130"
+                                                            ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_PanelName}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn x:Name="colBluName"
+                                                            Binding="{Binding BluName}"
+                                                            Width="1.4*"
+                                                            MinWidth="140"
+                                                            ElementStyle="{StaticResource DataGridCellTextStyle}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_BluName}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <!-- Workstation Column (UnLoad_1.log aoi.workStation) -->
+                                        <DataGridTextColumn Binding="{Binding AoiWorkStation}"
+                                                            Width="104"
+                                                            MinWidth="84"
+                                                            ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_WorkStation}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <!-- OTP Result Pill Badge Column -->
+                                        <DataGridTemplateColumn Width="76"
+                                                                MinWidth="64"
+                                                                ClipboardContentBinding="{Binding StatusText}">
+                                            <DataGridTemplateColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_Status}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border CornerRadius="4"
+                                                            Padding="8,2"
+                                                            HorizontalAlignment="Left"
+                                                            BorderThickness="1">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Background" Value="{StaticResource PassTintBrush}"/>
+                                                                <Setter Property="BorderBrush" Value="{StaticResource PassBorderBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsNG}" Value="True">
+                                                                        <Setter Property="Background" Value="{StaticResource FailTintBrush}"/>
+                                                                        <Setter Property="BorderBrush" Value="{StaticResource FailBorderBrush}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding StatusText}"
+                                                                   ToolTip="{Binding StatusText}"
+                                                                   FontWeight="Bold"
+                                                                   FontSize="11">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{StaticResource PassTextBrush}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsNG}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{StaticResource FailTextBrush}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <!-- API Result Pill Badge Column (UnLoad_1.log AOI result) -->
+                                        <DataGridTemplateColumn Width="76"
+                                                                MinWidth="64"
+                                                                ClipboardContentBinding="{Binding AoiStatusText}">
+                                            <DataGridTemplateColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_AoiResult}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border CornerRadius="4"
+                                                            Padding="8,2"
+                                                            HorizontalAlignment="Left"
+                                                            BorderThickness="1">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Background" Value="{StaticResource IdleTintBrush}"/>
+                                                                <Setter Property="BorderBrush" Value="{StaticResource BorderHairlineBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding AoiStatusText}" Value="">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding AoiStatusText}" Value="{x:Null}">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsAoiOk}" Value="True">
+                                                                        <Setter Property="Background" Value="{StaticResource PassTintBrush}"/>
+                                                                        <Setter Property="BorderBrush" Value="{StaticResource PassBorderBrush}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsAoiNg}" Value="True">
+                                                                        <Setter Property="Background" Value="{StaticResource ApiNgTintBrush}"/>
+                                                                        <Setter Property="BorderBrush" Value="{StaticResource ApiNgBorderBrush}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding AoiStatusText}"
+                                                                   ToolTip="{Binding AoiStatusText}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   FontWeight="Bold"
+                                                                   FontSize="11">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsAoiOk}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{StaticResource PassTextBrush}"/>
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsAoiNg}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{StaticResource ApiNgTextBrush}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <!-- Takt Time Column (UnLoad_1.log aoi.TT / otp.totalTime) -->
+                                        <DataGridTextColumn Binding="{Binding TaktTimeText}"
+                                                            Width="136"
+                                                            MinWidth="112"
+                                                            ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_TaktTime}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <!-- MES Detail Action Column -->
+                                        <DataGridTemplateColumn Width="124">
+                                            <DataGridTemplateColumn.Header>
+                                                <TextBlock Text="{DynamicResource Col_MesDetails}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource AccentOutlineButtonStyle}"
+                                                            Padding="10,2"
+                                                            FontSize="11"
+                                                            HorizontalAlignment="Left"
+                                                            VerticalAlignment="Center"
+                                                            Content="{DynamicResource Col_ViewDetailsBtn}"
+                                                            ToolTip="{DynamicResource Col_ViewDetailsTooltip}"
+                                                            Command="{Binding DataContext.ShowMesDetailCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <!-- State 4: Loading State Card (Visible when DataGrid has no items AND IsBusy=True) -->
+                                <Border Background="{StaticResource SurfaceElevatedBrush}"
+                                        BorderBrush="{StaticResource AccentBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="24"
+                                        MaxWidth="360"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        IsHitTestVisible="False"
+                                        Panel.ZIndex="5">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding HasItems, ElementName=dgResults}" Value="False"/>
+                                                        <Condition Binding="{Binding IsBusy}" Value="True"/>
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconRefreshGeometry}"
+                                              Width="28" Height="28" Stretch="Uniform"
+                                              Fill="{StaticResource AccentCyanBrush}"
+                                              HorizontalAlignment="Center"
+                                              Margin="0,0,0,12"
+                                              RenderTransformOrigin="0.5,0.5">
+                                            <Path.RenderTransform>
+                                                <RotateTransform Angle="0"/>
+                                            </Path.RenderTransform>
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Style.Triggers>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding IsBusy}" Value="True"/>
+                                                                <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                                            </MultiDataTrigger.Conditions>
+                                                            <MultiDataTrigger.EnterActions>
+                                                                <BeginStoryboard x:Name="GridLoadingSpinStoryboard">
+                                                                    <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="20">
+                                                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                         From="0" To="360" Duration="0:0:0.9"/>
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </MultiDataTrigger.EnterActions>
+                                                            <MultiDataTrigger.ExitActions>
+                                                                <StopStoryboard BeginStoryboardName="GridLoadingSpinStoryboard"/>
+                                                            </MultiDataTrigger.ExitActions>
+                                                        </MultiDataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                        <TextBlock Text="{DynamicResource Status_ReadingLogs}"
+                                                   FontSize="16"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   TextAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- State 5: Actionable Empty State Card (Visible when DataGrid has no items AND IsBusy=False) -->
+                                <Border Background="{StaticResource SurfaceElevatedBrush}"
+                                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="24"
+                                        MaxWidth="440"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Panel.ZIndex="5">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding HasItems, ElementName=dgResults}" Value="False"/>
+                                                        <Condition Binding="{Binding IsBusy}" Value="False"/>
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <Border Width="48" Height="48"
+                                                CornerRadius="24"
+                                                Background="{StaticResource AccentTintBrush}"
+                                                BorderBrush="{StaticResource AccentBorderBrush}"
+                                                BorderThickness="1"
+                                                HorizontalAlignment="Center"
+                                                Margin="0,0,0,12">
+                                            <Path Data="{StaticResource IconListGeometry}"
+                                                  Width="20" Height="20" Stretch="Uniform"
+                                                  Fill="{StaticResource AccentCyanBrush}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="{DynamicResource Filter_ShowingZero}"
+                                                   FontSize="16"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   TextAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource Status_Ready}"
+                                                   FontSize="13"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   TextAlignment="Center"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,8,0,16"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <Button Style="{StaticResource PrimaryButtonStyle}"
+                                                    MinHeight="36"
+                                                    Padding="16,4"
+                                                    FontSize="13"
+                                                    Margin="0,0,8,0"
+                                                    Command="{Binding LoadLogCommand}">
+                                                <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                                    <Path Data="{StaticResource IconLoadLogGeometry}"
+                                                          Width="14" Height="14" Stretch="Uniform"
+                                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                          VerticalAlignment="Center"
+                                                          Margin="0,0,6,0"/>
+                                                    <TextBlock Text="{DynamicResource Header_DataBtn}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                    MinHeight="36"
+                                                    Padding="16,4"
+                                                    FontSize="13"
+                                                    Command="{Binding ClearFilterCommand}">
+                                                <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                                    <Path Data="{StaticResource IconFilterClearGeometry}"
+                                                          Width="14" Height="14" Stretch="Uniform"
+                                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                          VerticalAlignment="Center"
+                                                          Margin="0,0,6,0"/>
+                                                    <TextBlock Text="{DynamicResource Filter_ClearBtn}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+            <!-- ROW 5: Footer Status Bar -->
+            <Border Grid.Row="5"
+                    Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12,6"
+                    Margin="0,6,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock x:Name="txtStatusIndicator"
+                                   Text="{Binding StatusIndicatorText}"
+                                   ToolTip="{Binding StatusIndicatorText}"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxWidth="480"
+                                   FontSize="12"
+                                   Foreground="{Binding StatusIndicatorColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                   Style="{StaticResource TabularTextStyle}"
+                                   FontWeight="SemiBold"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Footer_Cameras}"
+                                   FontSize="12"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"/>
+                        <ItemsControl x:Name="icCameraHealth" VerticalAlignment="Center" ItemsSource="{Binding CameraHealthItems}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource BorderHairlineBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="8,4"
+                                            Margin="0,0,4,0"
+                                            ToolTip="{Binding ToolTip}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{StaticResource CameraOfflineBgBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Online}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource CameraOnlineBgBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Fill" Value="{StaticResource CameraOfflineBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Online}" Value="True">
+                                                                <Setter Property="Fill" Value="{StaticResource CameraOnlineDotBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                            <TextBlock Text="{Binding Label}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource TabularTextStyle}">
+                                                        <Setter Property="Foreground" Value="{StaticResource CameraOfflineBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Online}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource CameraOnlineTextBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button x:Name="btnRefreshCameraHealth"
+                                Style="{StaticResource GhostButtonStyle}"
+                                MinWidth="36" MinHeight="36"
+                                Padding="6"
+                                Margin="4,0,8,0"
+                                ToolTip="{DynamicResource Footer_ProbeCamerasTooltip}"
+                                Command="{Binding RefreshCameraHealthCommand}">
+                            <Path Data="{StaticResource IconRefreshGeometry}"
+                                  Style="{StaticResource VectorIconPathStyle}"
+                                  Width="14" Height="14"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                        <Border Width="1" Height="14" Background="{StaticResource BorderHairlineBrush}" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="txtRealtimeStatus"
+                                   Text="{Binding RealtimeStatusText}"
+                                   ToolTip="{Binding RealtimeStatusText}"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxWidth="360"
+                                   FontSize="12"
+                                   Foreground="{Binding RealtimeStatusColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                   Style="{StaticResource TabularTextStyle}"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

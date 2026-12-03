@@ -1,0 +1,455 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- ================================================================ -->
+    <!-- WINDOW & HEADER                                                  -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Window_Title">Giám sát Log OTP - Bảng điều khiển đa máy thời gian thực</sys:String>
+    <sys:String x:Key="Header_AppTitle">GIÁM SÁT LOG OTP</sys:String>
+    <sys:String x:Key="Header_SubtitleDefault">Giám sát song song đa máy</sys:String>
+    <sys:String x:Key="Header_SubtitleMachines">Giám sát song song đa máy ({0} máy: {1})</sys:String>
+    <sys:String x:Key="Header_PathsBtn">Đường dẫn</sys:String>
+    <sys:String x:Key="Header_PathsTooltip">Hiện/ẩn cấu hình đường dẫn file log các máy (OTP / UnLoad / MES)</sys:String>
+    <sys:String x:Key="Header_OtpLabel">OTP:</sys:String>
+    <sys:String x:Key="Header_SelectOtpTooltip">Chọn file OTP_1.log</sys:String>
+    <sys:String x:Key="Header_UnloadLabel">UnLoad:</sys:String>
+    <sys:String x:Key="Header_SelectUnloadTooltip">Chọn file UnLoad_1.log</sys:String>
+    <sys:String x:Key="Header_MesLabel">MES:</sys:String>
+    <sys:String x:Key="Header_SelectMesTooltip">Chọn file MES_1.log</sys:String>
+
+    <sys:String x:Key="Header_DataTooltip">Tải toàn bộ dữ liệu 15 ngày từ cơ sở dữ liệu cục bộ và log máy đang kết nối (F5)</sys:String>
+    <sys:String x:Key="Header_DataBtn">Data</sys:String>
+    <sys:String x:Key="Header_LangTooltip">Chuyển đổi ngôn ngữ giao diện (English / 中文 / Tiếng Việt)</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- 5 KPI CARDS                                                      -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Kpi_TotalUnits">TỔNG SỐ LƯỢNG</sys:String>
+    <sys:String x:Key="Kpi_PassOk">ĐẠT (OK)</sys:String>
+    <sys:String x:Key="Kpi_WithinSpec">● Đạt chuẩn quang học</sys:String>
+    <sys:String x:Key="Kpi_FailNg">LỖI (NG)</sys:String>
+    <sys:String x:Key="Kpi_RejectedPanels">● Panel không đạt</sys:String>
+    <sys:String x:Key="Kpi_DefectRate">TỶ LỆ LỖI</sys:String>
+    <sys:String x:Key="Kpi_FpyPrefix" xml:space="preserve">FPY </sys:String>
+    <sys:String x:Key="Kpi_YieldStatusPrefix" xml:space="preserve">Trạng thái: </sys:String>
+    <sys:String x:Key="Kpi_DefectDetails">CHI TIẾT LỖI OTP</sys:String>
+    <sys:String x:Key="Kpi_NgRateFormat">Tỷ lệ NG: {0}</sys:String>
+    <sys:String x:Key="Kpi_ShiftTargetFormat">Mục tiêu: {0:N0} / {1:N0} ({2:F1}%)</sys:String>
+    <sys:String x:Key="Kpi_AlertNormal">Bình thường</sys:String>
+    <sys:String x:Key="Kpi_AlertWarning">Cảnh báo</sys:String>
+    <sys:String x:Key="Kpi_AlertCritical">Nghiêm trọng</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- ALERT BANNER                                                     -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Alert_InspectBtn">Xem chi tiết NG</sys:String>
+    <sys:String x:Key="Alert_InspectTooltip">Mở Chi tiết MES &amp; Bản đồ lỗi AOI cho panel NG mới nhất</sys:String>
+    <sys:String x:Key="Alert_DismissBtn">Đóng</sys:String>
+    <sys:String x:Key="Alert_NewDefectTitle">CẢNH BÁO LỖI MỚI:</sys:String>
+    <sys:String x:Key="Alert_NewDefectDefault">Phát hiện lỗi NG...</sys:String>
+    <sys:String x:Key="Alert_NewDefectMsgFormat">[{0}] [{1}] PMNT: {2} | Panel: {3} | Lỗi: {4}</sys:String>
+    <sys:String x:Key="Alert_ConsecNgTitleFormat">BÁO ĐỘNG NG LIÊN TIẾP ({0}x):</sys:String>
+    <sys:String x:Key="Alert_ConsecNgMsgFormat">[{0}] [{1}] PMNT: {2} ({3} lần NG liên tiếp!) | Panel: {4} | Lỗi: {5} — DỪNG &amp; KIỂM TRA JIG!</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- FILTER BAR & ACTION BUTTONS                                      -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Filter_Machine">Máy:</sys:String>
+    <sys:String x:Key="Filter_AllMachines">Tất cả máy</sys:String>
+    <sys:String x:Key="Filter_OnlyMachineFormat">Chỉ {0}</sys:String>
+    <sys:String x:Key="Filter_Status">Trạng thái:</sys:String>
+    <sys:String x:Key="Filter_StatusAll">Tất cả</sys:String>
+    <sys:String x:Key="Filter_StatusNgShort">NG</sys:String>
+    <sys:String x:Key="Filter_StatusOkShort">OK</sys:String>
+    <sys:String x:Key="Filter_Pmnt">PMNT:</sys:String>
+    <sys:String x:Key="Filter_PmntTooltip">Ví dụ: PMNT1012A hoặc 1012 (Tự động lọc khi nhập)</sys:String>
+    <sys:String x:Key="Filter_Panel">Panel:</sys:String>
+    <sys:String x:Key="Filter_PanelTooltip">Nhập một phần mã Panel, VD: TL6869 (Tự động lọc)</sys:String>
+    <sys:String x:Key="Filter_PresetShiftBtn">Ca hiện tại</sys:String>
+    <sys:String x:Key="Filter_PresetShiftTooltip">Bật/tắt bộ lọc RAM cho khung giờ ca sản xuất hiện tại</sys:String>
+    <sys:String x:Key="Filter_PresetTodayBtn">Hôm nay</sys:String>
+    <sys:String x:Key="Filter_PresetTodayTooltip">Bật/tắt bộ lọc RAM cho hôm nay (00:00–23:59)</sys:String>
+    <sys:String x:Key="Filter_ClearTooltip">Đặt lại toàn bộ bộ lọc tìm kiếm và bộ lọc thời gian</sys:String>
+    <sys:String x:Key="Filter_ClearBtn">Xóa lọc</sys:String>
+    <sys:String x:Key="Filter_AdvancedBtn">Lọc nâng cao</sys:String>
+    <sys:String x:Key="Filter_AdvancedActiveFormat">Lọc nâng cao ({0})</sys:String>
+    <sys:String x:Key="Filter_AdvancedTooltip">Hiện hoặc ẩn bộ lọc API và loại lỗi nâng cao</sys:String>
+    <sys:String x:Key="Filter_ApiResult">API:</sys:String>
+    <sys:String x:Key="Filter_ApiAll">Tất cả API</sys:String>
+    <sys:String x:Key="Filter_ApiNg">API NG</sys:String>
+    <sys:String x:Key="Filter_ApiOk">API OK</sys:String>
+    <sys:String x:Key="Filter_ApiEscape">OTP OK + API NG (Lọt lỗi)</sys:String>
+    <sys:String x:Key="Filter_ApiAnyNg">Mọi NG (OTP/API)</sys:String>
+    <sys:String x:Key="Filter_OtpDefect">Lỗi OTP:</sys:String>
+    <sys:String x:Key="Filter_OtpDefectAll">Tất cả lỗi</sys:String>
+    <sys:String x:Key="Filter_ApiDefectCode">Mã lỗi API:</sys:String>
+    <sys:String x:Key="Filter_ApiDefectCodeTooltip">Lọc theo mã lỗi hoặc mã bất thường API (VD: MFFFO, MFPTN, P001)</sys:String>
+    <sys:String x:Key="Filter_StartRealtime">Bật Thời gian thực</sys:String>
+    <sys:String x:Key="Filter_StopRealtime">Dừng Thời gian thực</sys:String>
+    <sys:String x:Key="Filter_ShowingZero">Hiển thị: 0 bản ghi</sys:String>
+    <sys:String x:Key="Filter_ShowingFormat">Hiển thị: {0:N0} / {1:N0} bản ghi</sys:String>
+    <sys:String x:Key="Filter_ShowingTrimmedFormat">Hiển thị: {0:N0} / {1:N0} trong RAM (đã lược {2:N0} bản ghi cũ)</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- LOG RECORDS GRID                                                 -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Tab_AutoScroll">Tự cuộn đến bản ghi mới nhất</sys:String>
+    <sys:String x:Key="Tab_SoundAlert">Phát âm báo khi có lỗi NG</sys:String>
+    <sys:String x:Key="Tab_ShowBluCol">Hiện cột BLU</sys:String>
+    <sys:String x:Key="Tab_GridHintPrefix">Nhấp đúp ô để sao chép  •  Chuột phải để thao tác  •</sys:String>
+    <sys:String x:Key="Tab_GridHintSuffix">để chép dòng đã chọn</sys:String>
+    <sys:String x:Key="Col_Source">Máy</sys:String>
+    <sys:String x:Key="Col_Timestamp">Thời gian</sys:String>
+    <sys:String x:Key="Col_PmntCode">Mã PMNT</sys:String>
+    <sys:String x:Key="Col_Run">Lần</sys:String>
+    <sys:String x:Key="Col_PanelName">Mã Panel</sys:String>
+    <sys:String x:Key="Col_BluName">Mã Blu</sys:String>
+    <sys:String x:Key="Col_Status">OTP</sys:String>
+    <sys:String x:Key="Col_WorkStation">Trạm máy</sys:String>
+    <sys:String x:Key="Col_AoiResult">API</sys:String>
+    <sys:String x:Key="Col_TaktTime">Thời gian chu kỳ</sys:String>
+    <sys:String x:Key="Col_MesDetails">Chi tiết MES</sys:String>
+    <sys:String x:Key="Col_ViewDetailsTooltip">Xem chi tiết thông số MES (OTPDEFECTCODE &amp; OTPDEFECTVALUE) và bản đồ lỗi AOI</sys:String>
+    <sys:String x:Key="Col_ViewDetailsBtn">Xem chi tiết</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- TAB 2: DEFECT TREND CHART                                        -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Tab_DefectChart">Biểu đồ xu hướng lỗi</sys:String>
+    <sys:String x:Key="Chart_Mode">Chế độ:</sys:String>
+    <sys:String x:Key="Chart_TimelineTooltip">Biểu đồ lũy kế lỗi theo thời gian của từng PMNT</sys:String>
+    <sys:String x:Key="Chart_TimelineBtn">Lũy kế</sys:String>
+    <sys:String x:Key="Chart_ParetoTooltip">Biểu đồ Pareto Top 10 PMNT lỗi nhiều nhất (Quy tắc 80/20)</sys:String>
+    <sys:String x:Key="Chart_ParetoBtn">Pareto 80/20</sys:String>
+    <sys:String x:Key="Chart_HourlyTooltip">Xu hướng sản lượng &amp; tỷ lệ NG theo từng giờ</sys:String>
+    <sys:String x:Key="Chart_HourlyBtn">Theo giờ</sys:String>
+    <sys:String x:Key="Chart_SpcTooltip">Biểu đồ Phân phối Tham số Quang học &amp; Năng lực Quy trình (SPC Histogram &amp; Đường cong Gauss)</sys:String>
+    <sys:String x:Key="Chart_SpcBtn">Phân phối SPC</sys:String>
+
+    <sys:String x:Key="Chart_SpcParameterLabel">Tham số:</sys:String>
+    <sys:String x:Key="Chart_PmntGroup">Nhóm PMNT:</sys:String>
+    <sys:String x:Key="Chart_GroupAll">Tất cả (A / B / Khác)</sys:String>
+    <sys:String x:Key="Chart_GroupA">Chỉ PMNT-A</sys:String>
+    <sys:String x:Key="Chart_GroupB">Chỉ PMNT-B</sys:String>
+    <sys:String x:Key="Chart_GroupOther">Chỉ nhóm Khác</sys:String>
+    <sys:String x:Key="Chart_DefectType">Loại lỗi:</sys:String>
+    <sys:String x:Key="Chart_DefectAll">Tất cả lỗi</sys:String>
+    <sys:String x:Key="Chart_DefectXylv">Chỉ XYLV</sys:String>
+    <sys:String x:Key="Chart_DefectPowerOn">Chỉ POWERON</sys:String>
+    <sys:String x:Key="Chart_DefectPowerOff">Chỉ POWEROFF</sys:String>
+    <sys:String x:Key="Chart_DefectFlicker">Chỉ FLICKER</sys:String>
+    <sys:String x:Key="Chart_ConnectLines">Nối đường</sys:String>
+    <sys:String x:Key="Chart_ShowLabels">Hiện nhãn PMNT</sys:String>
+    <sys:String x:Key="Chart_Zoom">Thu phóng:</sys:String>
+    <sys:String x:Key="Chart_ZoomOutTooltip">Thu nhỏ (Hoặc cuộn chuột xuống trên biểu đồ)</sys:String>
+    <sys:String x:Key="Chart_ZoomInTooltip">Phóng to (Hoặc cuộn chuột lên trên biểu đồ)</sys:String>
+    <sys:String x:Key="Chart_FitFrameTooltip">Đặt lại thu phóng về 100% vừa khung hình</sys:String>
+    <sys:String x:Key="Chart_FitFrameBtn">Vừa khung</sys:String>
+    <sys:String x:Key="Chart_InteractionHint">Cuộn: Thu phóng  •  Kéo: Di chuyển  •  Nhấp điểm: Lọc PMNT</sys:String>
+    <sys:String x:Key="Chart_NoDataRange">Không có dữ liệu lỗi (NG) trong phạm vi lọc hiện tại</sys:String>
+    <sys:String x:Key="Chart_SummaryZero">Tổng: 0 lỗi</sys:String>
+    <sys:String x:Key="Chart_SummaryFormat">Tổng: {0:N0} lỗi / {1:N0} PMNT{2}</sys:String>
+    <sys:String x:Key="Chart_SummaryTopFormat" xml:space="preserve"> | Nhiều nhất: {0} ({1:N0} lỗi)</sys:String>
+    <sys:String x:Key="Chart_ParetoSummaryZero">Pareto lỗi: 0 lỗi</sys:String>
+    <sys:String x:Key="Chart_ParetoSummaryFormat">Pareto lỗi: {0:N0} lỗi trên {1} mục{2}</sys:String>
+    <sys:String x:Key="Chart_ParetoSummaryTruncatedFormat">Pareto lỗi: {0:N0} lỗi (Top {1} / {2} mục){3}</sys:String>
+    <sys:String x:Key="Chart_ParetoCutoffInfoFormat" xml:space="preserve"> | Mốc 80%: Top {0}</sys:String>
+    <sys:String x:Key="Chart_HourlySummaryZero">Xu hướng giờ: Ca hiện tại chưa có dữ liệu</sys:String>
+    <sys:String x:Key="Chart_HourlySummaryFormat">Xu hướng giờ: {0:N0} kiểm tra | {1:N0} NG ({2:F2}%) | Đỉnh {3:N0} tấm/giờ</sys:String>
+    <sys:String x:Key="Chart_SpcSummaryZero">Phân phối SPC: Chưa có dữ liệu mẫu tham số quang học trong phạm vi lọc</sys:String>
+    <sys:String x:Key="Chart_SpcSummaryFormat">SPC {0} (Chuẩn: {1}) | N = {2} | μ = {3} | σ = {4} | Cpk = {5}</sys:String>
+    <sys:String x:Key="Chart_AxisCumulativeY">Số lượng lỗi (Lũy kế)</sys:String>
+    <sys:String x:Key="Chart_AxisTimelineSingleDayFormat">Thời gian phát sinh lỗi (Ngày: {0:yyyy-MM-dd})</sys:String>
+    <sys:String x:Key="Chart_AxisTimelineRangeFormat">Thời gian phát sinh lỗi ({0:yyyy-MM-dd} - {1:yyyy-MM-dd})</sys:String>
+    <sys:String x:Key="Chart_ParetoCutoffTag">Mốc 80%</sys:String>
+    <sys:String x:Key="Chart_ParetoYLeft">Số lỗi (Cột)</sys:String>
+    <sys:String x:Key="Chart_ParetoYRight">Tỷ lệ lũy kế % (Đường)</sys:String>
+    <sys:String x:Key="Chart_ParetoXAxis">Top mã PMNT gây lỗi nhiều nhất (Quy tắc Pareto 80/20)</sys:String>
+    <sys:String x:Key="Chart_HourlyYLeft">Sản lượng (Tấm/Giờ)</sys:String>
+    <sys:String x:Key="Chart_HourlyYRight">Tỷ lệ NG % (Đường)</sys:String>
+    <sys:String x:Key="Chart_HourlyXAxis">Giờ sản xuất</sys:String>
+    <sys:String x:Key="Chart_HourlyLegendOk">OK (Đạt)</sys:String>
+    <sys:String x:Key="Chart_HourlyLegendNg">NG (Lỗi)</sys:String>
+    <sys:String x:Key="Chart_HourlyLegendNgRate">Tỷ lệ NG %</sys:String>
+    <sys:String x:Key="Chart_HourlyNoDataRange">Không có dữ liệu sản lượng theo giờ trong phạm vi lọc hiện tại</sys:String>
+    <sys:String x:Key="Chart_SpcYAxis">Tần suất mẫu (Tấm Panel)</sys:String>
+    <sys:String x:Key="Chart_SpcXAxisFormat">Giá trị tham số quang học — {0} (Tiêu chuẩn: {1})</sys:String>
+    <sys:String x:Key="Chart_SpcLslTag">LSL</sys:String>
+    <sys:String x:Key="Chart_SpcUslTag">USL</sys:String>
+    <sys:String x:Key="Chart_SpcMeanTag">μ</sys:String>
+    <sys:String x:Key="Chart_SpcCardTitleFormat">NĂNG LỰC QUY TRÌNH — {0}</sys:String>
+    <sys:String x:Key="Chart_SpcCardMean">Trung bình (μ)</sys:String>
+    <sys:String x:Key="Chart_SpcCardStdDev">Độ lệch chuẩn (σ)</sys:String>
+    <sys:String x:Key="Chart_SpcCardSamples">Số lượng mẫu (N)</sys:String>
+    <sys:String x:Key="Chart_SpcCardCp">Cp</sys:String>
+    <sys:String x:Key="Chart_SpcCardCpk">Cpk</sys:String>
+    <sys:String x:Key="Chart_SpcOverallSigmaNote">Dùng σ mẫu tổng thể (ISO 22514-2: tương đương Pp / Ppk dài hạn; không chia nhóm con)</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipHeaderFormat">{0}  •  Cột #{1}</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipRangeLabel">Khoảng giá trị</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipCountLabel">Số lượng mẫu</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipStatusLabel">Đánh giá Spec</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipStatusInSpec">OK (Đạt chuẩn Spec)</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipStatusOutSpec">NG (Vi phạm Spec)</sys:String>
+    <sys:String x:Key="Chart_SpcTooltipFooter">Biểu đồ Phân phối Tham số Quang học &amp; Đường cong Chuẩn Gauss</sys:String>
+    <sys:String x:Key="Chart_SpcShowCurve">Đường cong Gauss</sys:String>
+    <sys:String x:Key="Chart_SpcShowBarCounts">Số lượng mẫu cột</sys:String>
+    <sys:String x:Key="Chart_SpcLegendInSpec">OK (Đạt Spec)</sys:String>
+    <sys:String x:Key="Chart_SpcLegendOutSpec">NG (Ngoài Spec)</sys:String>
+    <sys:String x:Key="Chart_SpcLegendGauss">Đường cong Gauss</sys:String>
+    <sys:String x:Key="Chart_SpcInteractionHint">Rê chuột vào cột: Xem khoảng giá trị &amp; số mẫu</sys:String>
+    <sys:String x:Key="Chart_SpcNoDataRange">Không có dữ liệu tham số quang học cho bộ lọc SPC hiện tại</sys:String>
+    <sys:String x:Key="Chart_SpcLoadingPill">Đang tải SPC...</sys:String>
+    <sys:String x:Key="Chart_SpcLoadingTitle">Đang tải dữ liệu quang học SPC...</sys:String>
+    <sys:String x:Key="Chart_SpcLoadingSubtext">Đang đọc dự phòng MES_1.log cho phạm vi hiện tại</sys:String>
+    <sys:String x:Key="Chart_TooltipFooter">Nhấp trái: Lọc/Bỏ lọc PMNT  |  Nhấp phải: Xem trong danh sách Log</sys:String>
+    <sys:String x:Key="Chart_TooltipHeaderFormat">Mã PMNT: {0}  (Lỗi thứ {1} / Tổng {2} lỗi)</sys:String>
+    <sys:String x:Key="Chart_TooltipTimestampLabel">Thời gian</sys:String>
+    <sys:String x:Key="Chart_TooltipDefectLabel">Lỗi OTP</sys:String>
+    <sys:String x:Key="Chart_TooltipMachineLabel">Máy</sys:String>
+    <sys:String x:Key="Chart_TooltipPanelLabel">Mã Panel</sys:String>
+    <sys:String x:Key="Chart_TooltipBluLabel">Mã Blu</sys:String>
+
+
+    <!-- ================================================================ -->
+    <!-- FOOTER & REALTIME STATUS                                         -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Footer_Cameras">Camera:</sys:String>
+    <sys:String x:Key="Footer_ProbeCamerasTooltip">Kiểm tra kết nối mạng SMB tới các camera ngay</sys:String>
+    <sys:String x:Key="Footer_RtStopped">Thời gian thực: Đã dừng</sys:String>
+    <sys:String x:Key="Footer_RtRunning">Thời gian thực: Đang chạy song song (2s)</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- CONTEXT MENU & MACHINE ROW TOOLTIPS (C#)                         -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Menu_CopySelectedCell">Sao chép ô đã chọn</sys:String>
+    <sys:String x:Key="Menu_CopyCellFormat">Sao chép ô: '{0}'</sys:String>
+    <sys:String x:Key="Menu_CopyEntireRow">Sao chép cả dòng</sys:String>
+    <sys:String x:Key="Menu_CopySelectedRowsFormat">Sao chép {0} dòng đã chọn</sys:String>
+    <sys:String x:Key="Menu_CopyRowWithHeaders">Sao chép dòng (Kèm tiêu đề)</sys:String>
+    <sys:String x:Key="Menu_CopyRowsWithHeadersFormat">Sao chép {0} dòng (Kèm tiêu đề)</sys:String>
+    <sys:String x:Key="Menu_CopyPanelName">Sao chép mã Panel</sys:String>
+    <sys:String x:Key="Menu_CopyPanelFormat">Sao chép Panel: {0}</sys:String>
+    <sys:String x:Key="Menu_CopyBluName">Sao chép mã Blu</sys:String>
+    <sys:String x:Key="Menu_CopyBluFormat">Sao chép Blu: {0}</sys:String>
+    <sys:String x:Key="Menu_CopyPmntCode">Sao chép mã PMNT</sys:String>
+    <sys:String x:Key="Menu_CopyPmntFormat">Sao chép mã PMNT: {0}</sys:String>
+    <sys:String x:Key="Menu_FilterByThisPmnt">Lọc theo PMNT này</sys:String>
+    <sys:String x:Key="Menu_FilterPmntFormat">Lọc theo PMNT: {0}</sys:String>
+    <sys:String x:Key="Menu_FilterByThisPanel">Lọc theo Panel này</sys:String>
+    <sys:String x:Key="Menu_FilterPanelFormat">Lọc theo Panel: {0}</sys:String>
+    <sys:String x:Key="Menu_OpenImageFolder">Mở thư mục ảnh Camera</sys:String>
+    <sys:String x:Key="Menu_OpenImageFolderFormat">Mở thư mục ảnh: {0}</sys:String>
+
+    <sys:String x:Key="Menu_OpenImagesNoPanel">Mở thư mục ảnh (Không có mã Panel)</sys:String>
+
+
+    <sys:String x:Key="Tip_EnableMachineFormat">Bật/Tắt đọc dữ liệu máy {0}</sys:String>
+    <sys:String x:Key="Tip_OtpPathFormat">Đường dẫn file OTP_1.log của máy {0}</sys:String>
+    <sys:String x:Key="Tip_UnloadPathFormat">Đường dẫn file UnLoad_1.log của {0}</sys:String>
+    <sys:String x:Key="Tip_MesPathFormat">Đường dẫn file MES_1.log của máy {0}</sys:String>
+    <sys:String x:Key="Dlg_SelectOtpTitleFormat">Chọn file OTP_1.log cho máy {0}</sys:String>
+    <sys:String x:Key="Dlg_SelectUnloadTitleFormat">Chọn file UnLoad_1.log cho {0}</sys:String>
+    <sys:String x:Key="Dlg_SelectMesTitleFormat">Chọn file MES_1.log cho máy {0}</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- STATUS BAR & DIALOG MESSAGES (C#)                                -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Status_ReadyShort">● Sẵn sàng</sys:String>
+    <sys:String x:Key="Status_Ready">● Sẵn sàng (Nhấn 'Data' hoặc 'Bật Thời gian thực')</sys:String>
+    <sys:String x:Key="Status_CopiedPrefix">Đã chép</sys:String>
+    <sys:String x:Key="Status_CopiedColFormat">Đã chép {0}</sys:String>
+    <sys:String x:Key="Status_CopiedPanel">Đã chép Panel</sys:String>
+    <sys:String x:Key="Status_CopiedBlu">Đã chép Blu</sys:String>
+    <sys:String x:Key="Status_CopiedPmnt">Đã chép PMNT</sys:String>
+    <sys:String x:Key="Status_CopiedOneRow">Đã chép 1 dòng vào Clipboard</sys:String>
+    <sys:String x:Key="Status_CopiedRowsFormat">Đã chép {0} dòng vào Clipboard</sys:String>
+    <sys:String x:Key="Status_CopiedRowsCappedFormat">Đã chép {0:N0} / {1:N0} dòng đã chọn vào Clipboard (đã áp dụng giới hạn dòng)</sys:String>
+    <sys:String x:Key="Status_SelectAllCappedFormat">Chọn tất cả (Ctrl+A) giới hạn tối đa {0:N0} dòng (đang hiển thị {1:N0}) — hãy lọc hoặc giữ Shift+Click</sys:String>
+    <sys:String x:Key="Status_NoPanelForImages">Dòng đang chọn không có mã Panel để mở ảnh</sys:String>
+    <sys:String x:Key="Status_ImagesNotConfiguredFormat">Chưa cấu hình thư mục ảnh cho máy {0} (xem config\settings.json)</sys:String>
+    <sys:String x:Key="Status_SearchingImagesFormat">● Đang tìm thư mục ảnh cho Panel '{0}' ({1})...</sys:String>
+    <sys:String x:Key="Status_OpenedImagesFormat">● Đã mở thư mục ảnh cho Panel '{0}' ({1}: {2} bên)</sys:String>
+    <sys:String x:Key="Status_ImageHostOfflineFormat">Không thể kết nối máy chủ ảnh: {0}</sys:String>
+    <sys:String x:Key="Status_ImageSearchErrorFormat">Lỗi tìm kiếm thư mục ảnh: {0}</sys:String>
+    <sys:String x:Key="Status_ImageFolderNotFoundFormat">Không tìm thấy thư mục ảnh cho Panel '{0}' trên {1}</sys:String>
+    <sys:String x:Key="Status_NoValidPanelForMes">Dòng này không có mã Panel hợp lệ để tra cứu MES_1.log</sys:String>
+    <sys:String x:Key="Status_MesNotConfiguredFormat">Chưa cấu hình đường dẫn MES_1.log cho máy {0}</sys:String>
+    <sys:String x:Key="Status_LookingUpMesFormat">● Đang tra cứu dữ liệu MES cho Panel '{0}' ({1})...</sys:String>
+    <sys:String x:Key="Status_MesReadErrorFormat">Lỗi đọc file MES_1.log: {0}</sys:String>
+    <sys:String x:Key="Status_MesNotFoundOrLostFormat">Không tìm thấy MES_1.log hoặc mất kết nối ({0})</sys:String>
+    <sys:String x:Key="Status_NoMesDataFormat">Không tìm thấy dữ liệu MES cho Panel '{0}'</sys:String>
+    <sys:String x:Key="Status_LoadedMesDetailsFormat">● Đã tải chi tiết MES cho Panel '{0}' ({1} lần đo)</sys:String>
+    <sys:String x:Key="Status_StopRtBeforeModify">Vui lòng dừng Thời gian thực trước khi đổi đường dẫn log</sys:String>
+    <sys:String x:Key="Status_BusyLoadingLogs">● Đang bận đọc log, vui lòng đợi</sys:String>
+    <sys:String x:Key="Status_UpdatedMesFileFormat">● Đã cập nhật file MES_1.log cho máy {0}</sys:String>
+    <sys:String x:Key="Status_NormalizedRotatedFormat">● Đã tự động chuyển từ log xoay vòng sang file chính {0}</sys:String>
+    <sys:String x:Key="Status_ErrorConfigLogPathFormat">Lỗi cấu hình đường dẫn log: {0}</sys:String>
+    <sys:String x:Key="Status_ReadingLogs">● Đang tải lịch sử 15 ngày...</sys:String>
+    <sys:String x:Key="Status_LoadedZeroRecords">● Đã tải (0 bản ghi)</sys:String>
+    <sys:String x:Key="Status_LoadedRecordsFormat">● Đã tải ({0:N0} bản ghi)</sys:String>
+    <sys:String x:Key="Status_FileReadError">● Lỗi đọc file</sys:String>
+    <sys:String x:Key="Status_WaitFinishBeforeRt">Đang tải dữ liệu, vui lòng đợi hoàn tất trước khi bật Thời gian thực</sys:String>
+    <sys:String x:Key="Status_WaitingLogServer">Đang chờ phản hồi từ máy chủ log...</sys:String>
+    <sys:String x:Key="Status_RtErrorFormat">Lỗi Thời gian thực: {0}</sys:String>
+    <sys:String x:Key="Status_MonitoringClearedTo">● Đã xóa bộ lọc ca/ngày trong quá khứ &amp; đang giám sát song song...</sys:String>
+    <sys:String x:Key="Status_MonitoringParallel">● Đang giám sát song song...</sys:String>
+    <sys:String x:Key="Status_RtStopped">● Đã dừng Thời gian thực</sys:String>
+    <sys:String x:Key="Status_ConnLostRetryingFormat">Mất kết nối, đang thử lại - {0}</sys:String>
+    <sys:String x:Key="Status_LiveFilteredPastTo">● Có dữ liệu mới (đang bị ẩn bởi bộ lọc ca/ngày — xóa lọc để xem)</sys:String>
+    <sys:String x:Key="Status_FilterAppliedFormat">● Đã áp dụng bộ lọc ({0:N0} bản ghi)</sys:String>
+    <sys:String x:Key="Status_OutsideRamWindowFormat">● {0:N0} trong RAM (đã tải {1} ~ {2} — nhấn 'Data' để tải lại)</sys:String>
+    <sys:String x:Key="Status_ClearedFilter">● Đã xóa bộ lọc</sys:String>
+    <sys:String x:Key="Status_ChartClearedPmnt">● Đã xóa lọc PMNT, hiển thị toàn bộ lỗi trên biểu đồ</sys:String>
+    <sys:String x:Key="Status_ChartFilteringPmntFormat">● Đang lọc biểu đồ theo PMNT: {0} (Nhấp lại điểm để hiện tất cả)</sys:String>
+    <sys:String x:Key="Status_ChartSwitchedLogFormat">● Đã chuyển sang Bản ghi Log lọc theo PMNT: {0}</sys:String>
+
+
+    <sys:String x:Key="Dlg_NotificationTitle">Thông báo</sys:String>
+    <sys:String x:Key="Dlg_ErrorTitle">Lỗi</sys:String>
+
+    <sys:String x:Key="Dlg_ConnWarningTitle">Cảnh báo kết nối</sys:String>
+    <sys:String x:Key="Dlg_MesNotFoundTitle">Không tìm thấy file MES_1.log</sys:String>
+    <sys:String x:Key="Dlg_NoMesDataTitle">Không có dữ liệu MES</sys:String>
+    <sys:String x:Key="Dlg_AppErrorTitle">Giám sát Log OTP - Lỗi</sys:String>
+    <sys:String x:Key="Dlg_UnexpectedUiErrorFormat">Đã xảy ra lỗi giao diện ngoài dự kiến: {0}&#x0a;&#x0a;Chi tiết đã được ghi vào: logs\gui-error.log</sys:String>
+    <sys:String x:Key="Dlg_EnableOneMachineFormat">Vui lòng bật ít nhất một máy ({0})!</sys:String>
+    <sys:String x:Key="Dlg_NoLogsForRealtime">Không có file log nào để bắt đầu Thời gian thực!</sys:String>
+    <sys:String x:Key="Dlg_CannotStartRtFormat">Không thể bắt đầu Thời gian thực: {0}</sys:String>
+    <sys:String x:Key="Dlg_NoValidPanelForMesMsg">Dòng này không có mã Panel hợp lệ để tra cứu MES_1.log!</sys:String>
+    <sys:String x:Key="Dlg_MesNotConfiguredMsgFormat">Chưa cấu hình đường dẫn file MES_1.log cho máy {0}.&#x0a;Vui lòng cấu hình đường dẫn MES_1.log trên thanh cài đặt phía trên (nút 'MES...').</sys:String>
+    <sys:String x:Key="Dlg_MesReadErrorMsgFormat">Lỗi đọc file MES_1.log:&#x0a;{0}</sys:String>
+    <sys:String x:Key="Dlg_MesNotFoundMsgFormat">Không tìm thấy hoặc không thể kết nối tới file MES_1.log của máy {0} tại:&#x0a;{1}&#x0a;&#x0a;Vui lòng kiểm tra kết nối mạng hoặc chọn lại đường dẫn MES_1.log trên thanh cấu hình ('MES...').</sys:String>
+    <sys:String x:Key="Dlg_NoMesBodyMsgFormat">Không tìm thấy dữ liệu &lt;BODY&gt; cho Panel '{0}' trong file:&#x0a;{1}</sys:String>
+    <sys:String x:Key="Dlg_TimedOutReadingLogFormat">Quá thời gian đọc file log của máy {0}:&#x0a;{1}{2}&#x0a;Vui lòng kiểm tra kết nối mạng hoặc tải máy chủ.</sys:String>
+    <sys:String x:Key="Dlg_CannotConnectLogFormat">Không thể kết nối hoặc tìm thấy file cho máy {0}:&#x0a;{1}{2}&#x0a;Vui lòng kiểm tra quyền chia sẻ mạng hoặc địa chỉ IP!</sys:String>
+    <sys:String x:Key="Dlg_ErrorReadingFileFormat">Lỗi đọc file: {0}</sys:String>
+
+
+    <!-- ================================================================ -->
+    <!-- MES PARAMETER DETAILS & OPTICAL INSPECTION WINDOW                -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="MesDetail_WindowTitle">Chi tiết thông số MES &amp; Soi lỗi quang học</sys:String>
+    <sys:String x:Key="MesDetail_PanelSerialHeader">MÃ PANEL / SERIAL:</sys:String>
+    <sys:String x:Key="MesDetail_PanelSerialToolTip">Chọn hoặc bấm Sao chép mã Panel</sys:String>
+    <sys:String x:Key="MesDetail_CopyPanel">Sao chép mã</sys:String>
+    <sys:String x:Key="MesDetail_CopyPanelToolTip">Sao chép mã Panel / Serial vào Clipboard</sys:String>
+    <sys:String x:Key="MesDetail_MesResult">Kết quả MES:</sys:String>
+    <sys:String x:Key="MesDetail_MesRun">Lần đo MES:</sys:String>
+    <sys:String x:Key="MesDetail_RunItemFormat">Lần {0}: {1} ({2})</sys:String>
+    <sys:String x:Key="MesDetail_Successful">Thành công</sys:String>
+    <sys:String x:Key="MesDetail_OtpResultLabel">Kết quả OTP:</sys:String>
+    <sys:String x:Key="MesDetail_AoiResultLabel">Kết quả AOI:</sys:String>
+    <sys:String x:Key="MesDetail_AoiPending">Đang chờ log UnLoad</sys:String>
+    <sys:String x:Key="MesDetail_SearchPlaceholder">Tìm mã kiểm tra, thông số, giá trị, tiêu chuẩn...</sys:String>
+    <sys:String x:Key="MesDetail_SearchToolTip">Lọc thông số theo Mã kiểm tra, Tên, Giá trị đo, Tiêu chuẩn hoặc Đánh giá</sys:String>
+    <sys:String x:Key="MesDetail_ClearSearchToolTip">Xóa bộ lọc tìm kiếm</sys:String>
+    <sys:String x:Key="MesDetail_NgOnlyFormat">Chỉ NG ({0})</sys:String>
+    <sys:String x:Key="MesDetail_NgOnlyToolTip">Chỉ hiển thị các thông số lỗi NG</sys:String>
+    <sys:String x:Key="MesDetail_ParamCountFormat">{0} mục</sys:String>
+    <sys:String x:Key="MesDetail_ParamFilteredCountFormat">{0} / {1} mục</sys:String>
+    <sys:String x:Key="MesDetail_Col_IndexToolTip">Số thứ tự (#)</sys:String>
+    <sys:String x:Key="MesDetail_Col_TestCode">Mã kiểm tra</sys:String>
+    <sys:String x:Key="MesDetail_Col_ParamName">Tên thông số</sys:String>
+    <sys:String x:Key="MesDetail_Col_MeasuredValue">Giá trị đo</sys:String>
+    <sys:String x:Key="MesDetail_Col_StandardSpec">Tiêu chuẩn</sys:String>
+    <sys:String x:Key="MesDetail_Col_Evaluation">Đánh giá</sys:String>
+    <sys:String x:Key="MesDetail_ZoomOutToolTip">Thu nhỏ (Lăn chuột xuống)</sys:String>
+    <sys:String x:Key="MesDetail_ZoomInToolTip">Phóng to (Lăn chuột lên)</sys:String>
+    <sys:String x:Key="MesDetail_ZoomFitToolTip">Vừa khung 100% (Nhấp đúp bản đồ hoặc Ctrl+0)</sys:String>
+    <sys:String x:Key="MesDetail_CopyTableBtn">Sao chép bảng thông số</sys:String>
+    <sys:String x:Key="MesDetail_CopiedBtn">Đã chép!</sys:String>
+    <sys:String x:Key="MesDetail_CopiedOneRow">Đã sao chép 1 dòng</sys:String>
+    <sys:String x:Key="MesDetail_CopiedRowsFormat">Đã sao chép {0} dòng</sys:String>
+    <sys:String x:Key="MesDetail_CopyErrorFormat">Lỗi sao chép: {0}</sys:String>
+    <sys:String x:Key="MesDetail_CloseBtn">Đóng</sys:String>
+    <sys:String x:Key="MesDetail_CopyHeaderFormat">MÃ PANEL: {0} | PMNT: {1} | Máy: {2} | Giờ MES: {3}</sys:String>
+    <sys:String x:Key="MesDetail_InspectorTitle">BẢN ĐỒ LỖI PANEL AOI</sys:String>
+    <sys:String x:Key="Main_ErrorTrendChartBtn">Biểu đồ Xu hướng</sys:String>
+    <sys:String x:Key="Main_ErrorTrendChartTooltip">Mở cửa sổ Biểu đồ xu hướng lỗi theo phạm vi lọc Máy / PMNT / Panel / Thời gian hiện tại</sys:String>
+    <sys:String x:Key="ErrorTrendChart_ScopeHint">Đồng bộ trực tiếp với bộ lọc Máy / PMNT / Panel / Thời gian trên cửa sổ chính</sys:String>
+    <sys:String x:Key="Main_ShiftHeatmapBtn">Bản đồ Nhiệt ca</sys:String>
+    <sys:String x:Key="Main_ShiftHeatmapTooltip">Mở cửa sổ Bản đồ Nhiệt lỗi ca theo phạm vi lọc Máy / PMNT / Panel / Thời gian hiện tại</sys:String>
+    <sys:String x:Key="ShiftHeatmap_WindowTitle">Bản đồ Nhiệt lỗi Ca AOI</sys:String>
+    <sys:String x:Key="ShiftHeatmap_HotspotListTitle">Danh sách Panel điểm nóng</sys:String>
+    <sys:String x:Key="ShiftHeatmap_InspectPanelBtn">Soi chi tiết Panel</sys:String>
+    <sys:String x:Key="ShiftHeatmap_InspectPanelTooltip">Mở Xem chi tiết cho panel đang chọn (Nhấp đúp hoặc Enter)</sys:String>
+    <sys:String x:Key="ShiftHeatmap_ScopeHint">Đồng bộ trực tiếp với bộ lọc Máy / PMNT / Panel / Thời gian trên cửa sổ chính</sys:String>
+    <sys:String x:Key="ShiftHeatmap_FilterMachineLabel">Máy:</sys:String>
+    <sys:String x:Key="ShiftHeatmap_HotspotCol_Machine">Máy</sys:String>
+    <sys:String x:Key="ShiftHeatmap_SortHitsBtn">Nhiều lỗi</sys:String>
+    <sys:String x:Key="ShiftHeatmap_SortHitsTooltip">Xếp panel theo số lỗi nhiều nhất trước</sys:String>
+    <sys:String x:Key="ShiftHeatmap_SortLatestBtn">Mới nhất</sys:String>
+    <sys:String x:Key="ShiftHeatmap_SortLatestTooltip">Xếp panel theo thời gian mới nhất trước</sys:String>
+    <sys:String x:Key="MesDetail_FilterAll">Tất cả</sys:String>
+    <sys:String x:Key="MesDetail_FilterWorkStationLabel">Trạm:</sys:String>
+    <sys:String x:Key="MesDetail_FilterCameraLabel">Cam:</sys:String>
+    <sys:String x:Key="MesDetail_FilterDefectNameLabel">Tên lỗi:</sys:String>
+    <sys:String x:Key="MesDetail_FilterPicLabel">Mẫu:</sys:String>
+    <sys:String x:Key="MesDetail_HeatmapSummaryFormat">Hiển thị: {0:N0} tấm / {1:N0} lỗi • Điểm nóng: {2:N0}</sys:String>
+    <sys:String x:Key="MesDetail_SpatialChipFormat">Vùng nóng {0} • {1} NG</sys:String>
+    <sys:String x:Key="MesDetail_SpatialChipCappedFormat">Vùng nóng {0} • {1:N0} NG (top {2:N0})</sys:String>
+    <sys:String x:Key="MesDetail_ClearSpatialFilterTooltip">Xóa bộ lọc vùng không gian và khôi phục toàn bộ panel NG</sys:String>
+    <sys:String x:Key="MesDetail_AbnormalPicBadgeFormat">{0}: {1}</sys:String>
+    <sys:String x:Key="MesDetail_AbnormalAlgBadgeFormat">{0}: {1}</sys:String>
+    <sys:String x:Key="MesDetail_AbnormalPanelBadgeFormat">{0} • {1}</sys:String>
+    <sys:String x:Key="MesDetail_PicAbnormalLabel">Lỗi chụp ảnh</sys:String>
+    <sys:String x:Key="MesDetail_AlgAbnormalLabel">Lỗi thuật toán</sys:String>
+    <sys:String x:Key="MesDetail_MesLoading">Đang tải MES...</sys:String>
+    <sys:String x:Key="MesDetail_RetryBtn">Thử lại</sys:String>
+    <sys:String x:Key="MesDetail_RetryToolTip">Thử tải lại thông số MES cho panel này</sys:String>
+    <sys:String x:Key="MesDetail_MesLoadErrorFormat">Lỗi tải dự phòng MES: {0}</sys:String>
+    <sys:String x:Key="MesDetail_MesUnreachableFormat">Không tìm thấy hoặc không thể kết nối tới file MES_1.log ({0})</sys:String>
+    <sys:String x:Key="MesDetail_MesNotConfiguredFormat">Chưa cấu hình đường dẫn file MES_1.log cho máy {0}</sys:String>
+    <sys:String x:Key="MesDetail_MesNoDataFormat">Không tìm thấy dữ liệu thông số MES cho Panel '{0}'</sys:String>
+    <sys:String x:Key="MesDetail_ClipboardLockedError">Clipboard đang bận hoặc bị ứng dụng khác khóa — vui lòng thử sao chép lại.</sys:String>
+    <sys:String x:Key="MesDetail_OpenImageFolderBtn">Mở thư mục ảnh</sys:String>
+    <sys:String x:Key="MesDetail_OpenImageFolderTooltip">Mở thư mục ảnh camera của panel hiện tại trong Windows Explorer</sys:String>
+    <sys:String x:Key="MesDetail_ScatterToggle">Điểm lỗi</sys:String>
+    <sys:String x:Key="MesDetail_ScatterToggleToolTip">Hiển thị thêm các điểm lỗi rời rạc theo màu nhóm MES</sys:String>
+    <sys:String x:Key="MesDetail_ResetHeatmapFiltersBtn">Đặt lại lọc</sys:String>
+    <sys:String x:Key="MesDetail_ResetHeatmapFiltersToolTip">Đặt lại toàn bộ bộ lọc Bản đồ nhiệt về Tất cả</sys:String>
+    <sys:String x:Key="MesDetail_PanelMapHint">Cuộn: Thu phóng • Kéo (&gt;100%): Di chuyển • Nhấp đúp: 100% • Nhấp điểm: Chọn dòng</sys:String>
+    <sys:String x:Key="MesDetail_HeatmapHint">Nhấp ô hoặc kéo chọn vùng (Ctrl+Kéo khi phóng to) để lọc NG • Nhấp đúp dòng để soi</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_Code">Tên lỗi</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_Camera">Camera</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_Pic">Mẫu ảnh</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_SizeMm">KT (mm)</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_Semu">SEMU</sys:String>
+    <sys:String x:Key="MesDetail_DefectCol_Coord">Tọa độ (X, Y)</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_Panel">Mã Panel</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_Pmnt">PMNT</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_WorkStation">Trạm</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_Hits">Số điểm</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_TopCode">Lỗi chính</sys:String>
+    <sys:String x:Key="MesDetail_HotspotCol_Time">Thời gian</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Camera">Camera</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Pattern">Mẫu ảnh</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Size">Kích thước</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Coord">Tọa độ</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Semu">SEMU</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Zone">Ô</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_CellHeaderFormat">Ô ({0}, {1}) • {2}</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Panels">Số tấm</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_Defects">Số lỗi</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_TopCode">Mã chính</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_TopGroup">Nhóm chính</sys:String>
+    <sys:String x:Key="MesDetail_Tooltip_FallbackTag">Tọa độ MES</sys:String>
+    <sys:String x:Key="MesDetail_EmptyPicAbnormalFormat">{0} — Bất thường thu nhận ảnh (không có tọa độ lỗi không gian)</sys:String>
+    <sys:String x:Key="MesDetail_EmptyAlgAbnormalFormat">{0} — Bất thường thuật toán (không có tọa độ lỗi không gian)</sys:String>
+    <sys:String x:Key="MesDetail_EmptyAoiOk">AOI OK — Không ghi nhận lỗi quang học</sys:String>
+    <sys:String x:Key="MesDetail_EmptyNoSpatialData">Không có dữ liệu tọa độ lỗi UnLoad</sys:String>
+    <sys:String x:Key="MesDetail_Group_BrightDot">Điểm sáng</sys:String>
+    <sys:String x:Key="MesDetail_Group_BlackDot">Điểm tối</sys:String>
+    <sys:String x:Key="MesDetail_Group_Line">Đường kẻ</sys:String>
+    <sys:String x:Key="MesDetail_Group_Mura">Mura</sys:String>
+    <sys:String x:Key="MesDetail_Group_Block">Khối / Vùng</sys:String>
+    <sys:String x:Key="MesDetail_Group_LightLeak">Lọt sáng</sys:String>
+    <sys:String x:Key="MesDetail_Group_DengYing">Bóng đèn</sys:String>
+    <sys:String x:Key="MesDetail_Group_Other">Khác</sys:String>
+    <sys:String x:Key="DatePicker_OpenCalendarTooltip">Mở lịch</sys:String>
+    <sys:String x:Key="CameraHealth_Online">Trực tuyến</sys:String>
+    <sys:String x:Key="CameraHealth_Offline">Ngoại tuyến</sys:String>
+    <sys:String x:Key="CameraHealth_ToolTipFormat">Camera {0} ({1}): {2}&#x0a;Đường dẫn: {3}</sys:String>
+
+</ResourceDictionary>

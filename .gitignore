@@ -1,0 +1,12 @@
+# Build outputs
+bin/
+obj/
+publish/
+.vs/
+
+# Runtime user state, logs, local exports, and agent worktrees
+config/user-state.json
+logs/
+exports/
+data/
+.worktrees/
