@@ -253,6 +253,25 @@ public readonly record struct AoiHeatmapPanelSnapshot(
             AoiDefects: SnapshotDefects(row.AoiDefects));
     }
 
+    /// <summary>
+    /// Creates a spatial-only snapshot for core heatmap summaries (without a UI <see cref="DisplayRowViewModel"/>).
+    /// </summary>
+    public static AoiHeatmapPanelSnapshot FromUnit(UnitRecord unit)
+    {
+        ArgumentNullException.ThrowIfNull(unit);
+
+        return new AoiHeatmapPanelSnapshot(
+            Row: null!,
+            Source: unit.Source ?? string.Empty,
+            PanelName: unit.PanelName ?? string.Empty,
+            Timestamp: unit.Timestamp,
+            AoiWorkStation: unit.AoiWorkStation ?? string.Empty,
+            AoiDefectCode: unit.AoiDefectCode ?? string.Empty,
+            AoiAbnormalKind: unit.AoiAbnormalKind,
+            HasAoiOrUnloadData: unit.HasAoiOrUnloadData,
+            AoiDefects: SnapshotDefects(unit.AoiDefects));
+    }
+
     private static IReadOnlyList<AoiDefectPoint> SnapshotDefects(IReadOnlyList<AoiDefectPoint>? defects)
     {
         if (defects is null || defects.Count == 0)

@@ -23,6 +23,8 @@ public interface ICameraImageService
 
     void MarkHostUnreachable(string? path) { }
 
+    IReadOnlyList<CameraHostCircuitSnapshot> GetHostCircuitSnapshots() => [];
+
     Task<string?> FindPanelImageFolderAsync(
         string rootPath,
         string panelName,

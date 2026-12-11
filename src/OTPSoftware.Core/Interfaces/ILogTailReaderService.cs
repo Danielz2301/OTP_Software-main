@@ -27,6 +27,17 @@ public interface ILogTailReaderService
         ReadOnlyMemory<byte> utf8LineContainsFilter,
         CancellationToken cancellationToken = default) =>
         ReadLogTailLines(state, lines, skipExisting, maxBytes, enableRolloverDrain, cancellationToken);
+    void ReadLogTailLines(
+        LogTailState state,
+        List<string> lines,
+        bool skipExisting,
+        long maxBytes,
+        bool enableRolloverDrain,
+        ReadOnlyMemory<byte> utf8LineContainsFilter,
+        Action? onProgress,
+        Action<IReadOnlyList<string>>? onBatchLines = null,
+        CancellationToken cancellationToken = default) =>
+        ReadLogTailLines(state, lines, skipExisting, maxBytes, enableRolloverDrain, utf8LineContainsFilter, cancellationToken);
     void ReadLogFamilyLinesFromStart(
         LogTailState state,
         Action<IReadOnlyList<string>, string> onChunkLines,
@@ -73,6 +84,14 @@ public interface ILogTailReaderService
         bool skipExisting = false,
         long maxBytes = 0,
         CancellationToken cancellationToken = default);
+    int ReadLogTailUnits(
+        LogTailState state,
+        List<UnitRecord> units,
+        bool skipExisting,
+        long maxBytes,
+        Action? onProgress,
+        CancellationToken cancellationToken = default) =>
+        ReadLogTailUnits(state, units, skipExisting, maxBytes, cancellationToken);
     void ReadLogUnitsFromFile(
         LogTailState state,
         List<UnitRecord> units,

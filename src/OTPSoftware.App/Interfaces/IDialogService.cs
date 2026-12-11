@@ -101,7 +101,33 @@ public interface IDialogService
             mesFallbackLoaderAsync,
             localizationService);
 
+    void ShowMesDetailDialog(
+        DisplayRowViewModel item,
+        IReadOnlyList<MesPanelDetailRecord> details,
+        string mesLogPath,
+        BackgroundMonitorService? backgroundMonitor,
+        IReadOnlyList<CameraImageConfig>? cameraConfigs,
+        IAoiDefectDictionaryService? defectDictionary,
+        Func<DisplayRowViewModel, Task>? openImageFolderAsync,
+        Func<DisplayRowViewModel, CancellationToken, Task<MesDetailLoadPayload?>>? mesFallbackLoaderAsync,
+        ILocalizationService? localizationService,
+        Func<DisplayRowViewModel, Action<string, DialogMessageSeverity>?, CancellationToken, Task>? openImageFolderWithFeedbackAsync,
+        Func<DisplayRowViewModel, CameraTargetSide, Action<string, DialogMessageSeverity>?, CancellationToken, Task>? openImageFolderSideWithFeedbackAsync) =>
+        ShowMesDetailDialog(
+            item,
+            details,
+            mesLogPath,
+            backgroundMonitor,
+            cameraConfigs,
+            defectDictionary,
+            openImageFolderAsync,
+            mesFallbackLoaderAsync,
+            localizationService,
+            openImageFolderWithFeedbackAsync);
+
     void ShowShiftHeatmapWindow(ShiftHeatmapViewModel viewModel) { }
 
     void ShowErrorTrendChartWindow(MainViewModel viewModel) { }
+
+    void ShowSystemHealthWindow(SystemHealthViewModel viewModel) { }
 }

@@ -853,6 +853,66 @@ public sealed class SpcAccuracyAndCoordinatorP1Tests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task SpcMesCacheCoordinator_TrailingForceRefreshDuringUiCallback_RunsSecondPassAndClearsStale()
+    {
+        await WpfStaTestHelper.RunAsync(async () =>
+        {
+            string dir = CreateTempDir();
+            string mesPath = Path.Combine(dir, "MES_1.log");
+            File.WriteAllText(mesPath, "[2026-11-30 10:00:00] dummy\r\n", Encoding.UTF8);
+
+            var units = new UnitRecord[]
+            {
+                new() { Source = "M1", Pmnt = "PMNT-1A", PanelName = "P1" }
+            };
+
+            var controlledMes = new ControlledMesDetailService(
+                onScan: (callIndex, _, _) => callIndex == 1
+                    ? [new MesPanelDetailRecord { Machine = "M1", PanelName = "P1", OtpDefectValue = "[White_Lv=330]" }]
+                    : [new MesPanelDetailRecord { Machine = "M1", PanelName = "P1", OtpDefectValue = "[White_Lv=355]" }]);
+
+            using var monitor = Track(new BackgroundMonitorService(mesDetailService: controlledMes, trustedLogRoots: [dir]));
+            SpcMesCacheCoordinator? coord = null;
+            Task? trailingTask = null;
+            int uiCallbacks = 0;
+
+            coord = new SpcMesCacheCoordinator(
+                monitor,
+                new ErrorLoggerService(dir),
+                new TuningOptions { ImageSearchTimeoutSec = 10 },
+                dir,
+                _ => [mesPath],
+                () => [("M1", true)],
+                () => 0,
+                () => null,
+                () => null,
+                () => units,
+                () => "sig",
+                () => units.Length,
+                () => true,
+                () => false,
+                () =>
+                {
+                    if (Interlocked.Increment(ref uiCallbacks) == 1)
+                    {
+                        trailingTask = coord!.RefreshAsync(units, forceRefresh: true);
+                    }
+                },
+                isUnloadHealthyForMachine: _ => false);
+            Track(coord);
+
+            await coord.RefreshAsync(units).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.NotNull(trailingTask);
+            await trailingTask!.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(2, controlledMes.TotalCalls);
+            Assert.False(coord.IsCacheStale());
+            var latest = Assert.Single(coord.ResolveForChartScope(units));
+            Assert.Equal("[White_Lv=355]", latest.OtpDefectValue);
+        });
+    }
+
     private sealed class StubDialogService : IDialogService
     {
         public string? ShowOpenFileDialog(string title, string filter, string? initialDirectory = null) => null;

@@ -123,6 +123,9 @@ public sealed record TuningOptions
     private const int DefaultMaxRetainedUnits = 0;
     private const int DefaultSlidingWindowTrimBatch = 2000;
     private const int DefaultHistoryRetentionDays = 15;
+    private const bool DefaultAutoReportEnabled = true;
+    private const int DefaultShiftTargetMin = 2700;
+    private const int DefaultShiftTargetMax = 3500;
 
     public TuningOptions()
     {
@@ -149,7 +152,11 @@ public sealed record TuningOptions
         int chartVisualThreshold = DefaultChartVisualThreshold,
         int maxRetainedUnits = DefaultMaxRetainedUnits,
         int slidingWindowTrimBatch = DefaultSlidingWindowTrimBatch,
-        int historyRetentionDays = DefaultHistoryRetentionDays)
+        int historyRetentionDays = DefaultHistoryRetentionDays,
+        bool autoReportEnabled = DefaultAutoReportEnabled,
+        string? autoReportDirectory = null,
+        int shiftTargetMin = DefaultShiftTargetMin,
+        int shiftTargetMax = DefaultShiftTargetMax)
     {
         RealtimePollMs = realtimePollMs;
         FilterDebounceMs = filterDebounceMs;
@@ -171,6 +178,10 @@ public sealed record TuningOptions
         MaxRetainedUnits = maxRetainedUnits;
         SlidingWindowTrimBatch = slidingWindowTrimBatch;
         HistoryRetentionDays = historyRetentionDays;
+        AutoReportEnabled = autoReportEnabled;
+        AutoReportDirectory = NormalizeAutoReportDirectory(autoReportDirectory);
+        ShiftTargetMin = shiftTargetMin;
+        ShiftTargetMax = shiftTargetMax;
     }
 
     public int RealtimePollMs { get; init; } = DefaultRealtimePollMs;
@@ -193,6 +204,10 @@ public sealed record TuningOptions
     public int MaxRetainedUnits { get; init; } = DefaultMaxRetainedUnits;
     public int SlidingWindowTrimBatch { get; init; } = DefaultSlidingWindowTrimBatch;
     public int HistoryRetentionDays { get; init; } = DefaultHistoryRetentionDays;
+    public bool AutoReportEnabled { get; init; } = DefaultAutoReportEnabled;
+    public string? AutoReportDirectory { get; init; }
+    public int ShiftTargetMin { get; init; } = DefaultShiftTargetMin;
+    public int ShiftTargetMax { get; init; } = DefaultShiftTargetMax;
 
     /// <summary>
     /// Resolves <see cref="HistoryRetentionDays"/> clamped to the supported 1..15 calendar-day window.
@@ -200,30 +215,49 @@ public sealed record TuningOptions
     public int ResolveClampedRetentionDays() => Math.Clamp(HistoryRetentionDays, 1, 15);
 
     /// <summary>
-    /// Returns a copy with all 20 tuning parameters clamped to safe operational bounds.
+    /// Returns a copy with all tuning parameters clamped to safe operational bounds.
     /// </summary>
-    public TuningOptions ClampToSafeBounds() => this with
+    public TuningOptions ClampToSafeBounds()
     {
-        RealtimePollMs = Math.Clamp(RealtimePollMs, 250, 60_000),
-        FilterDebounceMs = Math.Clamp(FilterDebounceMs, 0, 5_000),
-        ImageSearchTimeoutSec = Math.Clamp(ImageSearchTimeoutSec, 2, 120),
-        LogHostTimeoutMs = Math.Clamp(LogHostTimeoutMs, 200, 15_000),
-        ImageHostTimeoutMs = Math.Clamp(ImageHostTimeoutMs, 200, 15_000),
-        SlowServerWarnSec = Math.Clamp(SlowServerWarnSec, 1, 60),
-        MinPlausibleYear = Math.Clamp(MinPlausibleYear, 1990, 2100),
-        ClipboardRetries = Math.Clamp(ClipboardRetries, 1, 20),
-        ClipboardRetryDelayMs = Math.Clamp(ClipboardRetryDelayMs, 5, 500),
-        ConsecutiveNgThreshold = Math.Clamp(ConsecutiveNgThreshold, 1, 100),
-        DayShiftStartHour = Math.Clamp(DayShiftStartHour, 0, 23),
-        DayShiftStartMinute = Math.Clamp(DayShiftStartMinute, 0, 59),
-        NightShiftStartHour = Math.Clamp(NightShiftStartHour, 0, 23),
-        NightShiftStartMinute = Math.Clamp(NightShiftStartMinute, 0, 59),
-        CameraHealthPollMs = Math.Clamp(CameraHealthPollMs, 1_000, 300_000),
-        CameraHealthTimeoutMs = Math.Clamp(CameraHealthTimeoutMs, 100, 10_000),
-        ChartVisualThreshold = Math.Clamp(ChartVisualThreshold, 10, 5_000),
-        MaxRetainedUnits = Math.Clamp(MaxRetainedUnits, 0, 2_000_000),
-        SlidingWindowTrimBatch = Math.Clamp(SlidingWindowTrimBatch, 100, 100_000),
-        HistoryRetentionDays = Math.Clamp(HistoryRetentionDays, 1, 15)
-    };
+        int clampedMinTarget = Math.Clamp(ShiftTargetMin, 100, 1_000_000);
+        int clampedMaxTarget = Math.Clamp(ShiftTargetMax, clampedMinTarget, 1_000_000);
+
+        return this with
+        {
+            RealtimePollMs = Math.Clamp(RealtimePollMs, 250, 60_000),
+            FilterDebounceMs = Math.Clamp(FilterDebounceMs, 0, 5_000),
+            ImageSearchTimeoutSec = Math.Clamp(ImageSearchTimeoutSec, 2, 120),
+            LogHostTimeoutMs = Math.Clamp(LogHostTimeoutMs, 200, 15_000),
+            ImageHostTimeoutMs = Math.Clamp(ImageHostTimeoutMs, 200, 15_000),
+            SlowServerWarnSec = Math.Clamp(SlowServerWarnSec, 1, 60),
+            MinPlausibleYear = Math.Clamp(MinPlausibleYear, 1990, 2100),
+            ClipboardRetries = Math.Clamp(ClipboardRetries, 1, 20),
+            ClipboardRetryDelayMs = Math.Clamp(ClipboardRetryDelayMs, 5, 500),
+            ConsecutiveNgThreshold = Math.Clamp(ConsecutiveNgThreshold, 1, 100),
+            DayShiftStartHour = Math.Clamp(DayShiftStartHour, 0, 23),
+            DayShiftStartMinute = Math.Clamp(DayShiftStartMinute, 0, 59),
+            NightShiftStartHour = Math.Clamp(NightShiftStartHour, 0, 23),
+            NightShiftStartMinute = Math.Clamp(NightShiftStartMinute, 0, 59),
+            CameraHealthPollMs = Math.Clamp(CameraHealthPollMs, 1_000, 300_000),
+            CameraHealthTimeoutMs = Math.Clamp(CameraHealthTimeoutMs, 100, 10_000),
+            ChartVisualThreshold = Math.Clamp(ChartVisualThreshold, 10, 5_000),
+            MaxRetainedUnits = Math.Clamp(MaxRetainedUnits, 0, 2_000_000),
+            SlidingWindowTrimBatch = Math.Clamp(SlidingWindowTrimBatch, 100, 100_000),
+            HistoryRetentionDays = Math.Clamp(HistoryRetentionDays, 1, 15),
+            AutoReportEnabled = AutoReportEnabled,
+            AutoReportDirectory = NormalizeAutoReportDirectory(AutoReportDirectory),
+            ShiftTargetMin = clampedMinTarget,
+            ShiftTargetMax = clampedMaxTarget
+        };
+    }
+
+    private static string? NormalizeAutoReportDirectory(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return null;
+
+        string trimmed = path.Trim();
+        return Helpers.SecurityPathValidator.HasUnsafePathChars(trimmed) ? null : trimmed;
+    }
 }
 

@@ -477,7 +477,7 @@ public sealed class ShiftFilterAndMainUiP3Tests : IDisposable
             // Preflight Ruling #3: clearing DisplayState must reset cached stats so language switch does not format stale counts.
             vm.DisplayState.Clear();
             vm.SetLanguageCommand.Execute("en");
-            Assert.Contains("0 / 15,000", vm.ShiftTargetText, StringComparison.Ordinal);
+            Assert.Contains("0 / 3,500", vm.ShiftTargetText, StringComparison.Ordinal);
         });
     }
 

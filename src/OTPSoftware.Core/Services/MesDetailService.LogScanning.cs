@@ -533,7 +533,7 @@ public sealed partial class MesDetailService
         }
 
         string cacheKey = $"BULK_SPC|{info.FullName}|{maxBytes}|{trimmedMachine}";
-        if (_cache.TryGetValue(cacheKey, out var cached) && cached is not null && cached.PrimaryStamp == preOpenStamp)
+        if (_spcScanCache.TryGetValue(cacheKey, out var cached) && cached is not null && cached.PrimaryStamp == preOpenStamp)
         {
             return cached.Results;
         }
@@ -554,7 +554,7 @@ public sealed partial class MesDetailService
                 return [];
             }
 
-            if (_cache.TryGetValue(cacheKey, out cached) && cached is not null && cached.PrimaryStamp == actualStamp)
+            if (_spcScanCache.TryGetValue(cacheKey, out cached) && cached is not null && cached.PrimaryStamp == actualStamp)
             {
                 return cached.Results;
             }
@@ -696,7 +696,7 @@ public sealed partial class MesDetailService
         var arr = results.ToArray();
         if (!hadReadError)
         {
-            _cache.Set(cacheKey, new CacheEntry(actualStamp, info.FullName, actualStamp, arr));
+            _spcScanCache.Set(cacheKey, new CacheEntry(actualStamp, info.FullName, actualStamp, arr));
         }
         return arr;
     }
@@ -808,7 +808,7 @@ public sealed partial class MesDetailService
 
         string combinedStamp = stampBuilder.ToString();
         string cacheKey = $"WIN_SPC|{family.Identity.ActiveFilePath}|{startTime?.Ticks ?? -1}|{endTime?.Ticks ?? -1}|{maxRotatedFiles}|{trimmedMachine}";
-        if (_cache.TryGetValue(cacheKey, out var cached) &&
+        if (_spcScanCache.TryGetValue(cacheKey, out var cached) &&
             cached is not null &&
             string.Equals(cached.PrimaryStamp, combinedStamp, StringComparison.Ordinal))
         {
@@ -856,7 +856,7 @@ public sealed partial class MesDetailService
         var arr = results.ToArray();
         if (!hadReadError)
         {
-            _cache.Set(cacheKey, new CacheEntry(finalCombinedStamp, family.Identity.ActiveFilePath, finalCombinedStamp, arr));
+            _spcScanCache.Set(cacheKey, new CacheEntry(finalCombinedStamp, family.Identity.ActiveFilePath, finalCombinedStamp, arr));
         }
         return arr;
     }
@@ -1594,12 +1594,21 @@ public sealed partial class MesDetailService
         int panelOpenPos,
         ReadOnlySpan<byte> headerWindow)
     {
-        if (IndexOfAsciiIgnoreCase(headerWindow, RecvLuaThreadLower) >= 0)
+        ReadOnlySpan<byte> entryHeader = SliceHeaderFromLastBracketTimestampUtf8(headerWindow, out _);
+        int lastSendIdx = IndexOfLastAsciiIgnoreCase(entryHeader, "send[luathread]"u8);
+        if (lastSendIdx >= 0)
+        {
+            entryHeader = entryHeader[lastSendIdx..];
+        }
+
+        if (IndexOfAsciiIgnoreCase(entryHeader, RecvLuaThreadLower) >= 0)
         {
             return true;
         }
 
-        if (headerWindow.Length >= WindowHeaderLookbackBytes)
+        if (lastSendIdx < 0 &&
+            entryHeader.Length == headerWindow.Length &&
+            headerWindow.Length >= WindowHeaderLookbackBytes)
         {
             int lineStartByte = chunkSpan[..panelOpenPos].LastIndexOf((byte)'\n');
             int lineStart = lineStartByte < 0 ? 0 : lineStartByte + 1;

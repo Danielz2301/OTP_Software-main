@@ -88,6 +88,11 @@ public interface IHistoryStore : IDisposable
     long DatabaseGeneration => 0;
 
     /// <summary>
+    /// Full local filesystem path to the underlying SQLite database file, or <see langword="null"/> if not file-backed.
+    /// </summary>
+    string? DatabasePath => null;
+
+    /// <summary>
     /// Queries persisted incremental sync checkpoints matching the optional machine list, ordered deterministically.
     /// </summary>
     Task<IReadOnlyList<SyncCheckpoint>> QuerySyncCheckpointsAsync(

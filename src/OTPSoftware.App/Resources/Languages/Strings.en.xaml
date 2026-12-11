@@ -62,7 +62,7 @@
     <sys:String x:Key="Filter_StatusNgShort">NG</sys:String>
     <sys:String x:Key="Filter_StatusOkShort">OK</sys:String>
     <sys:String x:Key="Filter_Pmnt">PMNT:</sys:String>
-    <sys:String x:Key="Filter_PmntTooltip">Example: PMNT1012A or 1012 (Filters automatically)</sys:String>
+    <sys:String x:Key="Filter_PmntTooltip">Enter one or multiple PMNT codes separated by comma, semicolon, or space (e.g. PMNT1012A, PMNT2045B)</sys:String>
     <sys:String x:Key="Filter_Panel">Panel:</sys:String>
     <sys:String x:Key="Filter_PanelTooltip">Partial panel name match, e.g.: TL6869 (Filters automatically)</sys:String>
     <sys:String x:Key="Filter_PresetShiftBtn">This Shift</sys:String>
@@ -237,6 +237,7 @@
     <sys:String x:Key="Menu_FilterPanelFormat">Filter by Panel: {0}</sys:String>
     <sys:String x:Key="Menu_OpenImageFolder">Open Camera Image Folder</sys:String>
     <sys:String x:Key="Menu_OpenImageFolderFormat">Open Camera Folder: {0}</sys:String>
+    <sys:String x:Key="Menu_OpenImageFolderSideFormat">Open Camera {0}: {1}</sys:String>
     <sys:String x:Key="Menu_OpenImagesNoPanel">Open Images (No PanelName)</sys:String>
 
     <sys:String x:Key="Tip_EnableMachineFormat">Enable/Disable reading {0}</sys:String>
@@ -397,6 +398,8 @@
     <sys:String x:Key="MesDetail_ClipboardLockedError">Clipboard is busy or locked by another app — please try copying again.</sys:String>
     <sys:String x:Key="MesDetail_OpenImageFolderBtn">Open Image Folder</sys:String>
     <sys:String x:Key="MesDetail_OpenImageFolderTooltip">Open camera image folder for the current panel in Windows Explorer</sys:String>
+    <sys:String x:Key="MesDetail_OpenSideImageFolderBtnFormat">Open {0}</sys:String>
+    <sys:String x:Key="MesDetail_OpenSideImageFolderTooltipFormat">Open camera {0} image folder for the current panel in Windows Explorer</sys:String>
     <sys:String x:Key="MesDetail_ScatterToggle">Scatter</sys:String>
     <sys:String x:Key="MesDetail_ScatterToggleToolTip">Overlay individual defect scatter points colored by MES group</sys:String>
     <sys:String x:Key="MesDetail_ResetHeatmapFiltersBtn">Reset Filters</sys:String>
@@ -443,5 +446,100 @@
     <sys:String x:Key="CameraHealth_Online">Online</sys:String>
     <sys:String x:Key="CameraHealth_Offline">Offline</sys:String>
     <sys:String x:Key="CameraHealth_ToolTipFormat">Camera {0} ({1}): {2}&#x0a;Path: {3}</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- SHIFT & DAILY REPORTS                                            -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Main_ExportReportBtn">Export Report</sys:String>
+    <sys:String x:Key="Main_ExportReportTooltip">Export Shift / Daily production report as HTML (Print to PDF) or Excel CSV</sys:String>
+    <sys:String x:Key="Report_DialogTitle">Export Shift / Daily Report</sys:String>
+    <sys:String x:Key="Report_DialogFilter">HTML Report (Print to PDF)|*.html|CSV Summary (Excel)|*.csv</sys:String>
+    <sys:String x:Key="Status_ReportGenerating">● Generating shift/daily report...</sys:String>
+    <sys:String x:Key="Status_ReportSavedFormat">● Report saved: {0} ({1:N0} panels)</sys:String>
+    <sys:String x:Key="Status_AutoReportSavedFormat">● Auto report saved ({0}): {1}</sys:String>
+    <sys:String x:Key="Status_ReportNoData">No units match the current filter to generate a report</sys:String>
+    <sys:String x:Key="Status_ReportErrorFormat">Report export failed: {0}</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- PMNT LOT CONTAINMENT                                             -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Menu_AddPmntToFilter">Add PMNT to lot filter</sys:String>
+    <sys:String x:Key="Menu_AddPmntToFilterFormat">Add PMNT to lot filter: {0}</sys:String>
+    <sys:String x:Key="Tab_CopyPanelsBtn">Copy Panels</sys:String>
+    <sys:String x:Key="Tab_CopyPanelsTooltip">Copy all unique filtered PanelNames to clipboard (one per line)</sys:String>
+    <sys:String x:Key="Tab_ExportLotCsvBtn">Lot CSV</sys:String>
+    <sys:String x:Key="Tab_ExportLotCsvTooltip">Export deduplicated containment list (unique PanelNames) to Excel-safe CSV</sys:String>
+    <sys:String x:Key="Lot_DialogTitle">Export PMNT Lot Containment List</sys:String>
+    <sys:String x:Key="Lot_DialogFilter">CSV Files (*.csv)|*.csv</sys:String>
+    <sys:String x:Key="Status_CopiedUniquePanelsFormat">● Copied {0:N0} unique panel(s) to clipboard</sys:String>
+    <sys:String x:Key="Status_LotCsvSavedFormat">● Exported {0:N0} unique panel(s) to {1}</sys:String>
+    <sys:String x:Key="Status_LotNoPanels">No valid panels match the current filter</sys:String>
+
+    <!-- System Health Window -->
+    <sys:String x:Key="Footer_SystemHealthTooltip">System Health &amp; Diagnostics</sys:String>
+    <sys:String x:Key="SysHealth_WindowTitle">System Health &amp; Diagnostics</sys:String>
+    <sys:String x:Key="SysHealth_CardMemory">Process Memory</sys:String>
+    <sys:String x:Key="SysHealth_MemSubFormat">Heap: {0:F1} MB • RAM: {1:N0} units (Evicted: {2:N0})</sys:String>
+    <sys:String x:Key="SysHealth_CardStorage">15-Day SQLite Storage</sys:String>
+    <sys:String x:Key="SysHealth_StorageSubFormat">DB: {0:F2} MB • WAL: {1:F2} MB • Gen {2} • Drops: {3}</sys:String>
+    <sys:String x:Key="SysHealth_CardIo">Machine SMB Streams</sys:String>
+    <sys:String x:Key="SysHealth_IoSubFormat">Active FileSystemWatchers: {0}</sys:String>
+    <sys:String x:Key="SysHealth_CardBreakers">SMB Host Breakers</sys:String>
+    <sys:String x:Key="SysHealth_AllClosed">All Healthy</sys:String>
+    <sys:String x:Key="SysHealth_OpenCountFormat">{0} Open</sys:String>
+    <sys:String x:Key="SysHealth_BreakerSubFormat">{0} tracked SMB host(s)</sys:String>
+    <sys:String x:Key="SysHealth_CapturedAtFormat">Updated: {0}</sys:String>
+    <sys:String x:Key="SysHealth_SectionMachines">Machine SMB Stream Health</sys:String>
+    <sys:String x:Key="SysHealth_SectionBreakers">Camera SMB Host Circuit Breakers</sys:String>
+    <sys:String x:Key="SysHealth_SectionLogs">Recent GUI Error Log Tail</sys:String>
+    <sys:String x:Key="SysHealth_ColMachine">Machine</sys:String>
+    <sys:String x:Key="SysHealth_ColStream">Stream</sys:String>
+    <sys:String x:Key="SysHealth_ColStatus">Status</sys:String>
+    <sys:String x:Key="SysHealth_ColLastMs">Last (ms)</sys:String>
+    <sys:String x:Key="SysHealth_ColAvgMs">Avg (ms)</sys:String>
+    <sys:String x:Key="SysHealth_ColMaxMs">Max (ms)</sys:String>
+    <sys:String x:Key="SysHealth_ColPolls">Polls</sys:String>
+    <sys:String x:Key="SysHealth_ColTimeouts">Timeouts</sys:String>
+    <sys:String x:Key="SysHealth_ColUnreach">Unreach</sys:String>
+    <sys:String x:Key="SysHealth_ColLastActivity">Last Activity</sys:String>
+    <sys:String x:Key="SysHealth_ColLastError">Last Error</sys:String>
+    <sys:String x:Key="SysHealth_ColHost">SMB Host</sys:String>
+    <sys:String x:Key="SysHealth_ColBreakerState">Circuit State</sys:String>
+    <sys:String x:Key="SysHealth_ColCooldown">Cooldown (s)</sys:String>
+    <sys:String x:Key="SysHealth_ColLastProbeOk">Last Healthy Probe</sys:String>
+    <sys:String x:Key="SysHealth_BtnRefresh">Refresh</sys:String>
+    <sys:String x:Key="SysHealth_BtnCopyDiag">Copy Diagnostics</sys:String>
+    <sys:String x:Key="SysHealth_BtnOpenLogs">Open Logs Folder</sys:String>
+    <sys:String x:Key="SysHealth_BtnClose">Close</sys:String>
+    <sys:String x:Key="SysHealth_StatusCopied">Diagnostics report copied to clipboard.</sys:String>
+    <sys:String x:Key="SysHealth_StatusOpenFolderBlocked">Logs folder path is blocked or inaccessible.</sys:String>
+    <sys:String x:Key="SysHealth_StateOpen">Open (Cooling Down)</sys:String>
+    <sys:String x:Key="SysHealth_StateClosed">Closed</sys:String>
+    <sys:String x:Key="SysHealth_EmptyLog">(No recent GUI error log entries)</sys:String>
+    <sys:String x:Key="SysHealth_StatusHealthy">Healthy</sys:String>
+    <sys:String x:Key="SysHealth_StatusSlow">Slow</sys:String>
+    <sys:String x:Key="SysHealth_StatusTimeout">Timeout</sys:String>
+    <sys:String x:Key="SysHealth_StatusUnreachable">Unreachable</sys:String>
+    <sys:String x:Key="SysHealth_StatusError">Error</sys:String>
+    <sys:String x:Key="SysHealth_StatusIdle">Idle</sys:String>
+
+    <!-- Live Shift Forecast Strip -->
+    <sys:String x:Key="Forecast_StripLabel">SHIFT FORECAST</sys:String>
+    <sys:String x:Key="Forecast_ShiftDay">Day</sys:String>
+    <sys:String x:Key="Forecast_ShiftNight">Night</sys:String>
+    <sys:String x:Key="Forecast_ShiftSummaryFormat">{0} • {1:F1}h / {2:F1}h</sys:String>
+    <sys:String x:Key="Forecast_ActualLabel">Shift Now:</sys:String>
+    <sys:String x:Key="Forecast_ActualPaceFormat">{0:N0} pcs ({1:N0}/hr)</sys:String>
+    <sys:String x:Key="Forecast_ProjectedOutputLabel">Est. Output:</sys:String>
+    <sys:String x:Key="Forecast_ProjectedOutputFormat">~{0:N0} pcs</sys:String>
+    <sys:String x:Key="Forecast_PendingValue">--</sys:String>
+    <sys:String x:Key="Forecast_VerdictWarmupFormat">Sampling ({0}m)</sys:String>
+    <sys:String x:Key="Forecast_VerdictBelowMinFormat">Short (&lt; {0:N0})</sys:String>
+    <sys:String x:Key="Forecast_VerdictWithinBandFormat">On Track ({0:N0}–{1:N0})</sys:String>
+    <sys:String x:Key="Forecast_VerdictMeetsMaxFormat">Exceeds (≥ {0:N0})</sys:String>
+    <sys:String x:Key="Forecast_ProjectedNgLabel">Est. NG%:</sys:String>
+    <sys:String x:Key="Forecast_ProjectedNgFormat">~{0:F2}%</sys:String>
+    <sys:String x:Key="Forecast_NgPending">Pending</sys:String>
+    <sys:String x:Key="Forecast_TooltipFormat">Live End-of-Shift Forecast ({0} {1})&#10;Elapsed: {2:F1}h | Remaining: {3:F1}h&#10;Shift Actual: {4:N0} pcs | Avg Speed: {5:N0}/hr | Last 60m: {6:N0}/hr&#10;Combined Target: {7:N0}–{8:N0} pcs&#10;Required Pace: {9:N0}/hr (min {7:N0}) • {10:N0}/hr (target {8:N0})&#10;Shift NG%: {11:F2}% | Last 60m NG%: {12:F2}% ({13:N0} pcs)</sys:String>
 
 </ResourceDictionary>

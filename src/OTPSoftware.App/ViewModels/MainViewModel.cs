@@ -26,6 +26,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     private readonly ISettingsService _settingsService;
     private readonly IStatisticsService _statisticsService;
     private readonly IExportService _exportService;
+    private readonly IShiftReportService _shiftReportService;
     private readonly IMesDetailService _mesDetailService;
     private readonly ICameraImageService _cameraImageService;
     private readonly ILogTailReaderService _logTailReaderService;
@@ -53,11 +54,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     private object?[]? _lastStatusArgs;
     private string? _latestAlertPanelName;
     private string? _latestAlertSource;
+    private (string Source, string Pmnt)? _latestAlertFixtureKey;
+    private bool _latestAlertFixtureResetObserved;
     private int _latestAlertSeverityTier;
     private int _latestAlertStreak;
     private readonly Dictionary<(string Source, string Pmnt), int> _unfilteredConsecutiveNg = new(MachinePanelKeyComparer.Instance);
     private readonly SpcMesCacheCoordinator _spcMesCache;
     private ShiftHeatmapViewModel? _activeShiftHeatmapVm;
+    private SystemHealthViewModel? _activeSystemHealthVm;
     private DispatcherTimer? _heatmapSyncTimer;
     private long _heatmapRelevantMutationVersion;
     private long _lastSyncedHeatmapMutationVersion = -1;
@@ -80,6 +84,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     internal Action<string>? LaunchExplorerFolderOverride { get; set; }
     internal bool PersistUserStateOnClose { get; set; } = true;
     internal ShiftHeatmapViewModel? ActiveShiftHeatmapViewModelForTest => _activeShiftHeatmapVm;
+    internal SystemHealthViewModel? ActiveSystemHealthViewModelForTest => _activeSystemHealthVm;
     internal bool IsHeatmapSyncTimerEnabledForTest => _heatmapSyncTimer?.IsEnabled ?? false;
     internal long HeatmapRelevantMutationVersionForTest => _heatmapRelevantMutationVersion;
     internal long LastSyncedHeatmapMutationVersionForTest => _lastSyncedHeatmapMutationVersion;
@@ -164,7 +169,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IAoiDefectDictionaryService? aoiDefectDictionary = null,
         IHistoryStore? historyStore = null,
         TimeProvider? timeProvider = null,
-        bool enableHistoryPersistence = true)
+        bool enableHistoryPersistence = true,
+        IShiftReportService? shiftReportService = null)
     {
         AppRootDir = string.IsNullOrWhiteSpace(appRootDir)
             ? App.ResolveAppRootDir()
@@ -181,6 +187,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _tuning = tuning ?? _settings.Tuning ?? new TuningOptions();
         _statisticsService = statisticsService ?? new StatisticsService(_settings.MesSpecs);
         _exportService = exportService ?? new ExportService();
+        _shiftReportService = shiftReportService ?? new ShiftReportService(_statisticsService, _exportService);
         _cameraImageService = cameraImageService ?? new CameraImageService(timeProvider: _timeProvider);
         _logTailReaderService = logTailReaderService ?? new LogTailReaderService();
         var trustedRoots = CollectTrustedRoots(_settings.Machines);
@@ -282,6 +289,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         DismissAlertCommand = new RelayCommand(() =>
         {
             IsAlertVisible = false;
+            _latestAlertPanelName = null;
+            _latestAlertSource = null;
+            _latestAlertFixtureKey = null;
+            _latestAlertFixtureResetObserved = false;
             _latestAlertSeverityTier = 0;
             _latestAlertStreak = 0;
         });
@@ -297,8 +308,15 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         CopyBluCommand = new AsyncRelayCommand(ExecuteCopyBluAsync, onError: ex => _errorLogger.LogException(ex, "CopyBluCommand"));
         CopyPmntCommand = new AsyncRelayCommand(ExecuteCopyCurrentPmntAsync, onError: ex => _errorLogger.LogException(ex, "CopyPmntCommand"));
         FilterCurrentPmntCommand = new RelayCommand(ExecuteFilterCurrentPmnt);
+        AddPmntToFilterCommand = new RelayCommand(ExecuteAddPmntToFilter);
         FilterCurrentPanelCommand = new RelayCommand(ExecuteFilterCurrentPanel);
-        OpenImagesBothCommand = new AsyncRelayCommand(() => OpenPanelImagesAsync(), onError: ex => _errorLogger.LogException(ex, "OpenImagesBothCommand"));
+        CopyFilteredPanelsCommand = new AsyncRelayCommand(CopyFilteredPanelsAsync, onError: ex => _errorLogger.LogException(ex, "CopyFilteredPanelsCommand"));
+        ExportContainmentCsvCommand = new AsyncRelayCommand(
+            param => ExportContainmentCsvAsync(param as string),
+            canExecute: _ => Volatile.Read(ref _isExportingContainmentCsv) == 0,
+            onError: ex => _errorLogger.LogException(ex, "ExportContainmentCsvCommand"));
+        OpenImagesLeftCommand = new AsyncRelayCommand(OpenPrimaryOrFallbackImagesAsync, onError: ex => _errorLogger.LogException(ex, "OpenImagesLeftCommand"));
+        OpenImagesRightCommand = new AsyncRelayCommand(() => OpenPanelImagesAsync(CameraTargetSide.Right), onError: ex => _errorLogger.LogException(ex, "OpenImagesRightCommand"));
         ShowMesDetailCommand = new AsyncRelayCommand(
             param => ShowMesDetailsForItemAsync(param as DisplayRowViewModel ?? SelectedResultItem),
             canExecute: param => Volatile.Read(ref _isOpeningMesDetail) == 0 && (param is DisplayRowViewModel || SelectedResultItem is not null),
@@ -306,6 +324,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         RefreshCameraHealthCommand = new AsyncRelayCommand(() => UpdateCameraHealthAsync(force: true), onError: ex => _errorLogger.LogException(ex, "RefreshCameraHealthCommand"));
         OpenShiftHeatmapCommand = new RelayCommand(OpenShiftHeatmap);
         OpenErrorTrendChartCommand = new RelayCommand(OpenErrorTrendChart);
+        OpenSystemHealthCommand = new RelayCommand(OpenSystemHealth);
+        ExportReportCommand = new AsyncRelayCommand(
+            param => ExportReportAsync(param as string),
+            canExecute: _ => Volatile.Read(ref _isExportingReport) == 0,
+            onError: ex => _errorLogger.LogException(ex, "ExportReportCommand"));
 
         LanguageChangedEventManager.AddHandler(_localization, OnLanguageChanged);
         InitializeMachinesAndUserState(initialLogFile, initialLogFile2);
@@ -318,6 +341,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     public ICommand OpenShiftHeatmapCommand { get; }
 
     public ICommand OpenErrorTrendChartCommand { get; }
+
+    public ICommand OpenSystemHealthCommand { get; }
+
+    public ICommand ExportReportCommand { get; }
 
     public bool IsErrorTrendChartOpen
     {
@@ -608,8 +635,12 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     public ICommand CopyBluCommand { get; }
     public ICommand CopyPmntCommand { get; }
     public ICommand FilterCurrentPmntCommand { get; }
+    public ICommand AddPmntToFilterCommand { get; }
     public ICommand FilterCurrentPanelCommand { get; }
-    public ICommand OpenImagesBothCommand { get; }
+    public ICommand CopyFilteredPanelsCommand { get; }
+    public ICommand ExportContainmentCsvCommand { get; }
+    public ICommand OpenImagesLeftCommand { get; }
+    public ICommand OpenImagesRightCommand { get; }
     public ICommand ShowMesDetailCommand { get; }
 
     private Task<bool> WriteClipboardAsync(string? text)
@@ -740,6 +771,146 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         }
     }
 
+    private int _isExportingContainmentCsv;
+
+    private void ExecuteAddPmntToFilter()
+    {
+        var item = GridActions.LastRightClickedItem ?? SelectedResultItem;
+        if (item is null || string.IsNullOrWhiteSpace(item.PMNT))
+            return;
+
+        string candidate = item.PMNT.Trim();
+        string[] existing = UnitFilterService.ParsePmntTokens(SearchPmnt);
+        foreach (string token in existing)
+        {
+            if (string.Equals(token, candidate, StringComparison.OrdinalIgnoreCase))
+                return;
+        }
+
+        string updated = existing.Length == 0
+            ? candidate
+            : string.Join(", ", [.. existing, candidate]);
+
+        _suppressFilterEvents = true;
+        try { SearchPmnt = updated; }
+        finally { _suppressFilterEvents = false; }
+        ApplyFilter();
+    }
+
+    internal async Task<bool> CopyFilteredPanelsAsync()
+    {
+        if (_disposed)
+            return false;
+
+        UnitRecord[] shownSnapshot = await RunOnUiThreadAsync(
+            () => DisplayState.ShownUnits.ToArray(),
+            CancellationToken.None).ConfigureAwait(true);
+
+        string clipText = ExportService.BuildContainmentPanelsClipboardText(shownSnapshot, out int uniqueCount);
+        if (uniqueCount == 0 || string.IsNullOrEmpty(clipText))
+        {
+            await RunOnUiThreadAsync(
+                () => SetStatusLoc("Status_LotNoPanels", "#F59E0B"),
+                CancellationToken.None).ConfigureAwait(true);
+            return false;
+        }
+
+        bool copied = await WriteClipboardAsync(clipText).ConfigureAwait(true);
+        if (copied && Volatile.Read(ref _disposeState) == 0)
+        {
+            await RunOnUiThreadSafeAsync(
+                () => SetStatusLoc("Status_CopiedUniquePanelsFormat", "#10B981", uniqueCount)).ConfigureAwait(false);
+        }
+
+        return copied;
+    }
+
+    internal async Task<bool> ExportContainmentCsvAsync(string? targetFilePath = null)
+    {
+        if (_disposed || Interlocked.CompareExchange(ref _isExportingContainmentCsv, 1, 0) != 0)
+            return false;
+
+        try
+        {
+            RaiseExportContainmentCanExecuteChanged();
+
+            UnitRecord[] shownSnapshot = await RunOnUiThreadAsync(
+                () => DisplayState.ShownUnits.ToArray(),
+                CancellationToken.None).ConfigureAwait(true);
+
+            _ = ExportService.BuildContainmentPanelsClipboardText(shownSnapshot, out int uniqueCount);
+            if (uniqueCount == 0)
+            {
+                await RunOnUiThreadAsync(
+                    () => SetStatusLoc("Status_LotNoPanels", "#F59E0B"),
+                    CancellationToken.None).ConfigureAwait(true);
+                return false;
+            }
+
+            string? chosenPath = targetFilePath;
+            if (string.IsNullOrWhiteSpace(chosenPath))
+            {
+                DateTime now = _timeProvider.GetLocalNow().DateTime;
+                chosenPath = await RunOnUiThreadAsync(
+                    () => _dialogService.ShowSaveFileDialog(
+                        _localization.Get("Lot_DialogTitle"),
+                        _localization.Get("Lot_DialogFilter"),
+                        ".csv",
+                        $"PMNT_Lot_Containment_{now:yyyyMMdd_HHmm}"),
+                    CancellationToken.None).ConfigureAwait(true);
+
+                if (string.IsNullOrWhiteSpace(chosenPath))
+                    return false;
+            }
+
+            CancellationToken shutdownToken = TryCaptureShutdownToken();
+            await Task.Run(
+                () => _exportService.ExportContainmentPanelsCsvAsync(shownSnapshot, chosenPath, shutdownToken),
+                shutdownToken).ConfigureAwait(true);
+
+            await RunOnUiThreadSafeAsync(
+                () => SetStatusLoc(
+                    "Status_LotCsvSavedFormat",
+                    "#10B981",
+                    uniqueCount,
+                    Path.GetFileName(chosenPath))).ConfigureAwait(false);
+
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _errorLogger.LogException(ex, "MainViewModel.ExportContainmentCsvAsync");
+            await RunOnUiThreadSafeAsync(
+                () => SetStatusLoc("Status_ReportErrorFormat", "#EF4444", ex.Message)).ConfigureAwait(false);
+            return false;
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isExportingContainmentCsv, 0);
+            RaiseExportContainmentCanExecuteChanged();
+        }
+    }
+
+    private void RaiseExportContainmentCanExecuteChanged()
+    {
+        if (ExportContainmentCsvCommand is AsyncRelayCommand cmd)
+        {
+            Dispatcher? dispatcher = UiDispatcherOverride ?? Application.Current?.Dispatcher;
+            if (dispatcher is null || dispatcher.CheckAccess())
+            {
+                cmd.RaiseCanExecuteChanged();
+            }
+            else
+            {
+                _ = dispatcher.BeginInvoke(cmd.RaiseCanExecuteChanged);
+            }
+        }
+    }
+
     private void ExecuteFilterCurrentPanel()
     {
         var item = GridActions.LastRightClickedItem ?? SelectedResultItem;
@@ -754,6 +925,19 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     public Task OpenPanelImagesAsync(CameraTargetSide targetSide = CameraTargetSide.Both) =>
         OpenPanelImagesForRowAsync(GridActions.LastRightClickedItem ?? SelectedResultItem, targetSide);
+
+    private Task OpenPrimaryOrFallbackImagesAsync()
+    {
+        DisplayRowViewModel? item = GridActions.LastRightClickedItem ?? SelectedResultItem;
+        if (item is null)
+            return Task.CompletedTask;
+
+        bool hasConfiguredImages = !string.IsNullOrWhiteSpace(item.Source)
+            && _settings.MachinesByName.TryGetValue(item.Source, out var mCfg)
+            && mCfg.Images is { Count: > 0 };
+
+        return OpenPanelImagesForRowAsync(item, hasConfiguredImages ? CameraTargetSide.Left : CameraTargetSide.Both);
+    }
 
     private void RefreshTrustedRoots()
     {
@@ -968,6 +1152,18 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         return roots.Count > 0 ? roots : null;
     }
 
+    internal static string ResolveCameraSideLabel(IReadOnlyList<CameraImageConfig>? images, int sideIndex)
+    {
+        if (images is not null && (uint)sideIndex < (uint)images.Count)
+        {
+            string? code = images[sideIndex]?.Code?.Trim();
+            if (!string.IsNullOrEmpty(code))
+                return code;
+        }
+
+        return sideIndex == 0 ? "Cam 1" : $"Cam {sideIndex + 1}";
+    }
+
     public async Task OpenPanelImagesForRowAsync(
         DisplayRowViewModel? item,
         CameraTargetSide targetSide = CameraTargetSide.Both,
@@ -1049,11 +1245,18 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         }
 
         bool canUseCameraLogShortcut = CanUseCameraLogShortcut(cameraLogPath, targetSide, targets, images);
+        string statusSource = source;
+        if (targetSide is CameraTargetSide.Left or CameraTargetSide.Right)
+        {
+            int sideIdx = targetSide == CameraTargetSide.Left ? 0 : 1;
+            string sideLabel = ResolveCameraSideLabel(images, sideIdx);
+            statusSource = string.IsNullOrWhiteSpace(source) ? sideLabel : $"{source} - {sideLabel}";
+        }
 
         // 1. Prioritize direct UnLoad_1.log camera folder path when it matches the requested targetSide
         if (canUseCameraLogShortcut)
         {
-            ReportStatus("Status_SearchingImagesFormat", DialogMessageSeverity.Information, panel, source);
+            ReportStatus("Status_SearchingImagesFormat", DialogMessageSeverity.Information, panel, statusSource);
             string? resolvedDirect;
             try
             {
@@ -1088,7 +1291,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
                             linkedCt.ThrowIfCancellationRequested();
                             LaunchExplorerFolderCore(fullDirectPath);
-                            ReportStatus("Status_OpenedImagesFormat", DialogMessageSeverity.Information, panel, source, 1);
+                            ReportStatus("Status_OpenedImagesFormat", DialogMessageSeverity.Information, panel, statusSource, 1);
                             return;
                         }
                     }
@@ -1116,7 +1319,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         {
             if (canUseCameraLogShortcut)
             {
-                ReportStatus("Status_ImageFolderNotFoundFormat", DialogMessageSeverity.Warning, panel, source);
+                ReportStatus("Status_ImageFolderNotFoundFormat", DialogMessageSeverity.Warning, panel, statusSource);
             }
             else
             {
@@ -1125,7 +1328,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        ReportStatus("Status_SearchingImagesFormat", DialogMessageSeverity.Information, panel, source);
+        ReportStatus("Status_SearchingImagesFormat", DialogMessageSeverity.Information, panel, statusSource);
 
         IReadOnlyList<PanelImageSearchResult> searchResults;
         try
@@ -1216,7 +1419,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
         if (openedCount > 0)
         {
-            ReportStatus("Status_OpenedImagesFormat", DialogMessageSeverity.Information, panel, source, openedCount);
+            ReportStatus("Status_OpenedImagesFormat", DialogMessageSeverity.Information, panel, statusSource, openedCount);
         }
         else if (offlineList.Count > 0)
         {
@@ -1228,7 +1431,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         }
         else
         {
-            ReportStatus("Status_ImageFolderNotFoundFormat", DialogMessageSeverity.Warning, panel, source);
+            ReportStatus("Status_ImageFolderNotFoundFormat", DialogMessageSeverity.Warning, panel, statusSource);
         }
     }
 
@@ -1695,6 +1898,76 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _dialogService.ShowShiftHeatmapWindow(vm);
     }
 
+    private void OpenSystemHealth()
+    {
+        if (_disposed) return;
+
+        if (_activeSystemHealthVm is { IsDisposed: false } existing)
+        {
+            existing.UiDispatcherOverride = UiDispatcherOverride;
+            _ = existing.RefreshAsync();
+            _dialogService.ShowSystemHealthWindow(existing);
+            return;
+        }
+
+        var vm = new SystemHealthViewModel(
+            CaptureSystemHealthSnapshotSafe,
+            _errorLogger.LogDirectory,
+            _localization,
+            UiDispatcherOverride,
+            _tuning);
+        vm.Disposed += OnSystemHealthDisposed;
+        _activeSystemHealthVm = vm;
+        _ = vm.RefreshAsync();
+        _dialogService.ShowSystemHealthWindow(vm);
+    }
+
+    private void OnSystemHealthDisposed(object? sender, EventArgs e)
+    {
+        if (sender is SystemHealthViewModel vm)
+        {
+            vm.Disposed -= OnSystemHealthDisposed;
+            if (ReferenceEquals(_activeSystemHealthVm, vm))
+            {
+                _activeSystemHealthVm = null;
+            }
+        }
+    }
+
+    private SystemHealthSnapshot CaptureSystemHealthSnapshotSafe()
+    {
+        (int ramUnits, int ramEvicted, IReadOnlyList<MachineIoStreamDescriptor> streams) = RunOnUiThreadAsync(
+            () =>
+            {
+                var list = new List<MachineIoStreamDescriptor>(MachineRows.Count * 2);
+                foreach (MachineRowViewModel row in MachineRows)
+                {
+                    if (!row.Enabled || string.IsNullOrWhiteSpace(row.LogPath))
+                        continue;
+
+                    list.Add(new MachineIoStreamDescriptor(row.Name, "OTP", row.LogPath));
+                    if (!string.IsNullOrWhiteSpace(row.UnloadLogPath))
+                    {
+                        list.Add(new MachineIoStreamDescriptor(row.Name, "UnLoad", row.UnloadLogPath));
+                    }
+                }
+                return (DisplayState.AllUnits.Count, DisplayState.EvictedCount, (IReadOnlyList<MachineIoStreamDescriptor>)list);
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        return SystemHealthSnapshotService.CaptureSnapshot(
+            ramUnits,
+            ramEvicted,
+            streams,
+            _backgroundMonitor,
+            _cameraImageService,
+            _historyStore,
+            _historyCoordinator,
+            _errorLogger,
+            _timeProvider,
+            slowThresholdMs: _tuning.SlowServerWarnSec * 1000);
+    }
+
     private void OpenErrorTrendChart()
     {
         if (_disposed) return;
@@ -1753,8 +2026,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         CancelPendingFilterRebuild();
         _unitsByMachinePanel.Clear();
         _lastComputedStats = null;
+        _lastShiftForecast = null;
+        _lastForecastAllUnitsCount = -1;
         _lastHeatmapObservedScopeSig = null;
         MarkHeatmapRelevantMutation();
+        RefreshShiftForecast();
     }
 
     private void MarkHeatmapRelevantMutation() => _heatmapRelevantMutationVersion++;
@@ -1875,7 +2151,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             row => OpenPanelImagesForRowAsync(row),
             LoadMesDetailPayloadForRowAsync,
             _localization,
-            (row, reportStatus, ct) => OpenPanelImagesForRowAsync(row, CameraTargetSide.Both, reportStatus, ct));
+            (row, reportStatus, ct) => OpenPanelImagesForRowAsync(row, CameraTargetSide.Both, reportStatus, ct),
+            (row, side, reportStatus, ct) => OpenPanelImagesForRowAsync(row, side, reportStatus, ct));
     }
 
     private List<DisplayRowViewModel> BuildAllScopeNgItems()
@@ -2115,6 +2392,12 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             heatmapVm.Disposed -= OnShiftHeatmapDisposed;
             heatmapVm.Dispose();
             _activeShiftHeatmapVm = null;
+        }
+        if (_activeSystemHealthVm is { } healthVm)
+        {
+            healthVm.Disposed -= OnSystemHealthDisposed;
+            healthVm.Dispose();
+            _activeSystemHealthVm = null;
         }
         _spcMesCache.Dispose();
         _backgroundMonitor.Dispose();

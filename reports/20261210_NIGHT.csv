@@ -1,0 +1,25 @@
+﻿"[SUMMARY]"
+"ReportKey","Title","PeriodKind","ShiftName","ProductionDate","WindowStart","WindowEnd","GeneratedAt","FilterScope","Total","OK","NG","FPY%","NGRate%","ShiftTarget","TargetProgress%","Xylv","PowerOn","PowerOff","Flicker"
+"20261210_NIGHT","OTP NIGHT Shift Report (2026-12-10)","Shift","NIGHT","2026-12-10","2026-12-10 20:30:00","2026-12-11 08:29:59","2026-12-11 16:13:59","All","17","17","0","100.00","0.00","15000","0.1","0","0","0","0"
+
+"[MACHINE_BREAKDOWN]"
+"Machine","TotalUnits","OkCount","NgCount","FPY%","NGRate%","Xylv","PowerOn","PowerOff","Flicker"
+"MMAPI110","8","8","0","100.00","0.00","0","0","0","0"
+"MMAPI120","9","9","0","100.00","0.00","0","0","0","0"
+
+"[TOP_DEFECT_PMNT]"
+"PMNT","Group","DefectCount","Share%","Cumulative%"
+
+"[HOURLY_TREND]"
+"HourStart","HourLabel","TotalCount","OkCount","NgCount","FPY%","NGRate%"
+"2026-12-11 07:30","07:30","17","17","0","100.00","0.00"
+
+"[AOI_HEATMAP_SUMMARY]"
+"GridColumns","GridRows","TotalInputPanels","PlottedPanels","TotalPlottedDefects","HotspotCellCount","MaxCellPanelCount","PicAbnormalCount","AlgAbnormalCount"
+"32","18","17","3","9","0","1","0","0"
+
+"[SPC_CAPABILITY]"
+"Parameter","Samples","Spec","Mean","StdDev","Min","Max","Cp","Cpk","InSpec","OutOfSpec"
+
+"[NG_UNITS_SAMPLE]"
+"Timestamp","Source","PMNT","PanelName","BluName","Errors","AoiDefectCode","AoiResult","AoiWorkStation"

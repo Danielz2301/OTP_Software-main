@@ -181,6 +181,325 @@ public sealed partial class BackgroundMonitorService : IDisposable
 
     public int CameraHealthPollMs => _tuning.CameraHealthPollMs;
 
+    public IReadOnlyList<MachineIoHealthSnapshot> GetMachineIoHealthSnapshots(
+        IReadOnlyList<MachineIoStreamDescriptor>? configuredStreams = null,
+        int slowThresholdMs = 5000)
+    {
+        int effectiveSlowMs = Math.Max(1, slowThresholdMs);
+        if (configuredStreams is not null)
+        {
+            var result = new List<MachineIoHealthSnapshot>(configuredStreams.Count);
+            var seen = new HashSet<(string Machine, string StreamKind)>(StreamTelemetryKeyComparer.Instance);
+            for (int i = 0; i < configuredStreams.Count; i++)
+            {
+                MachineIoStreamDescriptor? desc = configuredStreams[i];
+                if (desc is null || string.IsNullOrWhiteSpace(desc.Machine) || string.IsNullOrWhiteSpace(desc.Path))
+                    continue;
+
+                var key = (desc.Machine.Trim(), desc.StreamKind?.Trim() ?? "OTP");
+                if (!seen.Add(key))
+                    continue;
+
+                string cleanPath = desc.Path.Trim();
+                if (_ioTelemetry.TryGetValue(key, out MachineIoTelemetryEntry? entry) &&
+                    entry.TryCreateSnapshotForPath(cleanPath, effectiveSlowMs, out MachineIoHealthSnapshot? snap))
+                {
+                    result.Add(snap);
+                }
+                else
+                {
+                    if (entry is not null)
+                    {
+                        entry.ResetForPath(cleanPath);
+                    }
+                    result.Add(new MachineIoHealthSnapshot
+                    {
+                        Machine = key.Item1,
+                        StreamKind = key.Item2,
+                        Path = cleanPath,
+                        IsUnc = SecurityPathValidator.IsUncLikePath(cleanPath),
+                        Status = MachineIoHealthStatus.Idle
+                    });
+                }
+            }
+            return result;
+        }
+
+        var all = new List<MachineIoHealthSnapshot>(_ioTelemetry.Count);
+        foreach (var kvp in _ioTelemetry)
+        {
+            all.Add(kvp.Value.CreateSnapshot(effectiveSlowMs));
+        }
+        all.Sort(static (a, b) =>
+        {
+            int cmp = StringComparer.OrdinalIgnoreCase.Compare(a.Machine, b.Machine);
+            return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(a.StreamKind, b.StreamKind);
+        });
+        return all;
+    }
+
+    private readonly ConcurrentDictionary<(string Machine, string StreamKind), MachineIoTelemetryEntry> _ioTelemetry = new(StreamTelemetryKeyComparer.Instance);
+
+    private sealed class StreamTelemetryKeyComparer : IEqualityComparer<(string Machine, string StreamKind)>
+    {
+        public static readonly StreamTelemetryKeyComparer Instance = new();
+
+        public bool Equals((string Machine, string StreamKind) x, (string Machine, string StreamKind) y) =>
+            string.Equals(x.Machine, y.Machine, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(x.StreamKind, y.StreamKind, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string Machine, string StreamKind) obj) =>
+            HashCode.Combine(
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Machine),
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.StreamKind));
+    }
+
+    private sealed class MachineIoTelemetryEntry(string machine, string streamKind, string path)
+    {
+        private readonly Lock _lock = new();
+        private string _path = path;
+        private double _lastLatencyMs;
+        private double _maxLatencyMs;
+        private double _totalLatencyMs;
+        private long _pollCount;
+        private long _timeoutCount;
+        private long _unreachableCount;
+        private long _errorCount;
+        private DateTime? _lastSuccessLocal;
+        private DateTime? _lastFailureLocal;
+        private string _lastError = string.Empty;
+        private bool _lastTimedOut;
+        private bool _lastUnreachable;
+        private bool _hasFailed;
+        private bool _missingOptionalUnload;
+
+        public void Record(
+            string path,
+            bool isRealtimeLatencyEligible,
+            bool isFastSkip,
+            bool missingOptionalUnload,
+            double elapsedMs,
+            bool timedOut,
+            bool unreachable,
+            string? errorMessage,
+            DateTime localNow)
+        {
+            lock (_lock)
+            {
+                if (!string.Equals(_path, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    ResetLocked(path);
+                }
+
+                if (missingOptionalUnload)
+                {
+                    _missingOptionalUnload = true;
+                    _lastTimedOut = false;
+                    _lastUnreachable = false;
+                    _lastError = string.Empty;
+                    return;
+                }
+
+                _missingOptionalUnload = false;
+                if (isFastSkip)
+                {
+                    _lastFailureLocal = localNow;
+                    _lastTimedOut = timedOut;
+                    _lastUnreachable = unreachable;
+                    _lastError = errorMessage ?? string.Empty;
+                    _hasFailed = timedOut || unreachable || !string.IsNullOrEmpty(_lastError);
+                    return;
+                }
+
+                if (timedOut)
+                {
+                    _timeoutCount++;
+                    _lastFailureLocal = localNow;
+                    _lastTimedOut = true;
+                    _lastUnreachable = unreachable;
+                    _lastError = errorMessage ?? string.Empty;
+                    _hasFailed = true;
+                }
+                else if (unreachable)
+                {
+                    _unreachableCount++;
+                    _lastFailureLocal = localNow;
+                    _lastTimedOut = false;
+                    _lastUnreachable = true;
+                    _lastError = errorMessage ?? string.Empty;
+                    _hasFailed = true;
+                }
+                else if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    _errorCount++;
+                    _lastFailureLocal = localNow;
+                    _lastTimedOut = false;
+                    _lastUnreachable = false;
+                    _lastError = errorMessage;
+                    _hasFailed = true;
+                }
+                else
+                {
+                    _lastSuccessLocal = localNow;
+                    _lastTimedOut = false;
+                    _lastUnreachable = false;
+                    _lastError = string.Empty;
+                    _hasFailed = false;
+                }
+
+                if (isRealtimeLatencyEligible)
+                {
+                    double clampedMs = Math.Max(0.0, elapsedMs);
+                    _pollCount++;
+                    _lastLatencyMs = clampedMs;
+                    _totalLatencyMs += clampedMs;
+                    if (clampedMs > _maxLatencyMs)
+                    {
+                        _maxLatencyMs = clampedMs;
+                    }
+                }
+            }
+        }
+
+        public void ResetForPath(string newPath)
+        {
+            lock (_lock)
+            {
+                ResetLocked(newPath);
+            }
+        }
+
+        private void ResetLocked(string newPath)
+        {
+            _path = newPath;
+            _lastLatencyMs = 0;
+            _maxLatencyMs = 0;
+            _totalLatencyMs = 0;
+            _pollCount = 0;
+            _timeoutCount = 0;
+            _unreachableCount = 0;
+            _errorCount = 0;
+            _lastSuccessLocal = null;
+            _lastFailureLocal = null;
+            _lastError = string.Empty;
+            _lastTimedOut = false;
+            _lastUnreachable = false;
+            _hasFailed = false;
+            _missingOptionalUnload = false;
+        }
+
+        public bool TryCreateSnapshotForPath(string expectedPath, int slowThresholdMs, out MachineIoHealthSnapshot snapshot)
+        {
+            lock (_lock)
+            {
+                if (!string.Equals(_path, expectedPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    snapshot = null!;
+                    return false;
+                }
+
+                snapshot = CreateSnapshotLocked(slowThresholdMs);
+                return true;
+            }
+        }
+
+        public MachineIoHealthSnapshot CreateSnapshot(int slowThresholdMs)
+        {
+            lock (_lock)
+            {
+                return CreateSnapshotLocked(slowThresholdMs);
+            }
+        }
+
+        private MachineIoHealthSnapshot CreateSnapshotLocked(int slowThresholdMs)
+        {
+            MachineIoHealthStatus status;
+            if (_lastTimedOut)
+            {
+                status = MachineIoHealthStatus.Timeout;
+            }
+            else if (_lastUnreachable)
+            {
+                status = MachineIoHealthStatus.Unreachable;
+            }
+            else if (_hasFailed || !string.IsNullOrEmpty(_lastError))
+            {
+                status = MachineIoHealthStatus.Error;
+            }
+            else if (_pollCount == 0 || _missingOptionalUnload)
+            {
+                status = MachineIoHealthStatus.Idle;
+            }
+            else if (_lastLatencyMs >= slowThresholdMs)
+            {
+                status = MachineIoHealthStatus.Slow;
+            }
+            else
+            {
+                status = MachineIoHealthStatus.Healthy;
+            }
+
+            double avg = _pollCount > 0 ? Math.Round(_totalLatencyMs / _pollCount, 1) : 0.0;
+            return new MachineIoHealthSnapshot
+            {
+                Machine = machine,
+                StreamKind = streamKind,
+                Path = _path,
+                IsUnc = SecurityPathValidator.IsUncLikePath(_path),
+                Status = status,
+                LastLatencyMs = Math.Round(_lastLatencyMs, 1),
+                MaxLatencyMs = Math.Round(_maxLatencyMs, 1),
+                AvgLatencyMs = avg,
+                PollCount = _pollCount,
+                TimeoutCount = _timeoutCount,
+                UnreachableCount = _unreachableCount,
+                ErrorCount = _errorCount,
+                LastSuccessLocal = _lastSuccessLocal,
+                LastFailureLocal = _lastFailureLocal,
+                LastError = _lastError
+            };
+        }
+    }
+
+    private void RecordStreamIoTelemetry(
+        string? machine,
+        string streamKind,
+        string? path,
+        bool isRealtimeLatencyEligible,
+        bool isFastSkip,
+        bool missingOptionalUnload,
+        long startedTimestamp,
+        bool timedOut,
+        bool unreachable,
+        string? errorMessage)
+    {
+        if (string.IsNullOrWhiteSpace(machine) || string.IsNullOrWhiteSpace(path))
+            return;
+
+        string cleanMachine = machine.Trim();
+        string cleanPath = path.Trim();
+        var key = (cleanMachine, streamKind);
+        MachineIoTelemetryEntry entry = _ioTelemetry.GetOrAdd(
+            key,
+            static (k, p) => new MachineIoTelemetryEntry(k.Machine, k.StreamKind, p),
+            cleanPath);
+
+        double elapsedMs = startedTimestamp != 0
+            ? Math.Max(0.0, _timeProvider.GetElapsedTime(startedTimestamp).TotalMilliseconds)
+            : 0.0;
+
+        entry.Record(
+            cleanPath,
+            isRealtimeLatencyEligible,
+            isFastSkip,
+            missingOptionalUnload,
+            elapsedMs,
+            timedOut,
+            unreachable,
+            errorMessage,
+            _timeProvider.GetLocalNow().DateTime);
+    }
+
     public bool IsCameraHealthPolling
     {
         get
@@ -638,6 +957,7 @@ public sealed partial class BackgroundMonitorService : IDisposable
         {
             _errorLogger.LogDiagnostic($"Rejected untrusted UnLoad log path for {state.Source}: '{state.Path}'.");
             state.ErrorText = "Cannot connect to server";
+            RecordStreamIoTelemetry(state.Source, "UnLoad", state.Path, isRealtimeLatencyEligible: false, isFastSkip: true, missingOptionalUnload: false, startedTimestamp: 0, timedOut: false, unreachable: true, state.ErrorText);
             return new MachineUnloadReadResult(state, [], Unreachable: true, state.ErrorText, Snapshot: state.CreateSnapshot());
         }
 
@@ -645,19 +965,25 @@ public sealed partial class BackgroundMonitorService : IDisposable
         if (isUnc && _cameraImageService.IsHostCircuitOpen(state.Path))
         {
             state.ErrorText = "Cannot connect to server";
+            RecordStreamIoTelemetry(state.Source, "UnLoad", state.Path, isRealtimeLatencyEligible: false, isFastSkip: true, missingOptionalUnload: false, startedTimestamp: 0, timedOut: false, unreachable: true, state.ErrorText);
             return new MachineUnloadReadResult(state, [], Unreachable: true, state.ErrorText, Snapshot: state.CreateSnapshot());
         }
 
         if (!_inFlightStates.TryAdd(state, 0))
         {
+            const string inFlightMsg = "Previous UnLoad read still in flight";
+            RecordStreamIoTelemetry(state.Source, "UnLoad", state.Path, isRealtimeLatencyEligible: false, isFastSkip: true, missingOptionalUnload: false, startedTimestamp: 0, timedOut: true, unreachable: false, inFlightMsg);
             return new MachineUnloadReadResult(
                 state,
                 [],
                 Unreachable: false,
-                ErrorMessage: "Previous UnLoad read still in flight",
+                ErrorMessage: inFlightMsg,
                 TimedOut: true,
                 Snapshot: null);
         }
+
+        bool isRealtimeAttempt = !isFullLoad && !isIncrementalCatchUp;
+        long ioStartTs = _timeProvider.GetTimestamp();
 
         CancellationTokenSource? timeoutCts = null;
         Task<MachineUnloadReadResult>? readTask = null;
@@ -672,20 +998,8 @@ public sealed partial class BackgroundMonitorService : IDisposable
             }
 
             var token = timeoutCts.Token;
-            Action? onProgress = isFullLoad && timeoutSec > 0
-                ? () =>
-                {
-                    try
-                    {
-                        if (!cancellationToken.IsCancellationRequested)
-                        {
-                            timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSec));
-                        }
-                    }
-                    catch (ObjectDisposedException)
-                    {
-                    }
-                }
+            Action? onProgress = (isFullLoad || isIncrementalCatchUp) && timeoutSec > 0
+                ? CreateSlidingTimeoutProgressCallback(timeoutCts, timeoutSec, cancellationToken)
                 : null;
 
             workerStarted = true;
@@ -769,19 +1083,53 @@ public sealed partial class BackgroundMonitorService : IDisposable
                         bool skipExisting = !isIncrementalCatchUp && workingState.SkipFirst && !workingState.Initialized;
                         long maxBytes = isIncrementalCatchUp ? 0 : RealtimeCatchUpMaxBytes;
                         var lines = new List<string>();
-                        _tailReader.ReadLogTailLines(
-                            workingState,
-                            lines,
-                            skipExisting: skipExisting,
-                            maxBytes: maxBytes,
-                            enableRolloverDrain: true,
-                            utf8LineContainsFilter: UnloadLineMarkerUtf8,
-                            cancellationToken: token);
+                        var parsed = new List<UnloadRecordInfo>();
+                        Action<IReadOnlyList<string>>? onBatchLines = isIncrementalCatchUp
+                            ? batch =>
+                            {
+                                if (batch.Count == 0 || Volatile.Read(ref completionState) != 0)
+                                    return;
 
-                        IReadOnlyList<UnloadRecordInfo> parsed = [];
+                                var chunkParsed = _unloadLogParser.ParseUnloadLines(batch, workingState.Source, workingState.Path);
+                                if (chunkParsed.Count > 0)
+                                {
+                                    parsed.AddRange(chunkParsed);
+                                }
+                            }
+                            : null;
+
+                        if (onProgress is not null || onBatchLines is not null)
+                        {
+                            _tailReader.ReadLogTailLines(
+                                workingState,
+                                lines,
+                                skipExisting: skipExisting,
+                                maxBytes: maxBytes,
+                                enableRolloverDrain: true,
+                                utf8LineContainsFilter: UnloadLineMarkerUtf8,
+                                onProgress: onProgress,
+                                onBatchLines: onBatchLines,
+                                cancellationToken: token);
+                        }
+                        else
+                        {
+                            _tailReader.ReadLogTailLines(
+                                workingState,
+                                lines,
+                                skipExisting: skipExisting,
+                                maxBytes: maxBytes,
+                                enableRolloverDrain: true,
+                                utf8LineContainsFilter: UnloadLineMarkerUtf8,
+                                cancellationToken: token);
+                        }
+
                         if (lines.Count > 0)
                         {
-                            parsed = _unloadLogParser.ParseUnloadLines(lines, workingState.Source, workingState.Path);
+                            var trailingParsed = _unloadLogParser.ParseUnloadLines(lines, workingState.Source, workingState.Path);
+                            if (trailingParsed.Count > 0)
+                            {
+                                parsed.AddRange(trailingParsed);
+                            }
                         }
 
                         bool missingUnloadedFile = !workingState.LastErrorWasNetworkIo &&
@@ -820,14 +1168,34 @@ public sealed partial class BackgroundMonitorService : IDisposable
                 TrackActiveWorkerTask(activeWorkerTasks, readTask);
             }
 
-            return await readTask.WaitAsync(token).ConfigureAwait(false);
+            var unloadResult = await readTask.WaitAsync(token).ConfigureAwait(false);
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                bool missingOpt = isRealtimeAttempt &&
+                                  !unloadResult.Unreachable &&
+                                  !unloadResult.TimedOut &&
+                                  string.IsNullOrEmpty(unloadResult.ErrorMessage) &&
+                                  !(unloadResult.Snapshot?.Initialized ?? false);
+                RecordStreamIoTelemetry(
+                    state.Source,
+                    "UnLoad",
+                    state.Path,
+                    isRealtimeAttempt,
+                    isFastSkip: false,
+                    missingOptionalUnload: missingOpt,
+                    ioStartTs,
+                    unloadResult.TimedOut,
+                    unloadResult.Unreachable,
+                    unloadResult.ErrorMessage);
+            }
+            return unloadResult;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timeoutSec > 0)
         {
             bool callerWonAbort = Interlocked.CompareExchange(ref completionState, 2, 0) == 0;
             if (!callerWonAbort && Volatile.Read(ref completionState) == 1 && readTask is not null)
             {
-                return await AwaitCommittedReadResultAsync(
+                var committedUnload = await AwaitCommittedReadResultAsync(
                     readTask,
                     state,
                     cancellationToken,
@@ -837,6 +1205,11 @@ public sealed partial class BackgroundMonitorService : IDisposable
                         _errorLogger.LogDiagnostic($"UnLoad read error for {state.Source} ({state.Path}): {ex.Message}");
                         return new MachineUnloadReadResult(state, [], Unreachable: true, ex.Message, Snapshot: null);
                     }).ConfigureAwait(false);
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    RecordStreamIoTelemetry(state.Source, "UnLoad", state.Path, isRealtimeAttempt, isFastSkip: false, missingOptionalUnload: false, ioStartTs, committedUnload.TimedOut, committedUnload.Unreachable, committedUnload.ErrorMessage);
+                }
+                return committedUnload;
             }
 
             if (readTask is not null)
@@ -854,6 +1227,7 @@ public sealed partial class BackgroundMonitorService : IDisposable
                 state.ErrorText = msg;
             }
             _errorLogger.LogDiagnostic($"UnLoad tail read timed out for {state.Source} ({state.Path}) after {timeoutSec}s.");
+            RecordStreamIoTelemetry(state.Source, "UnLoad", state.Path, isRealtimeAttempt, isFastSkip: false, missingOptionalUnload: false, ioStartTs, timedOut: true, unreachable: isUnc, msg);
             return new MachineUnloadReadResult(state, [], Unreachable: isUnc, ErrorMessage: msg, TimedOut: true, Snapshot: null);
         }
         catch (OperationCanceledException)
@@ -881,6 +1255,7 @@ public sealed partial class BackgroundMonitorService : IDisposable
                 state.ErrorText = ex.Message;
             }
             _errorLogger.LogDiagnostic($"UnLoad read error for {state.Source} ({state.Path}): {ex.Message}");
+            RecordStreamIoTelemetry(state.Source, "UnLoad", state.Path, isRealtimeAttempt, isFastSkip: false, missingOptionalUnload: false, ioStartTs, timedOut: false, unreachable: true, ex.Message);
             return new MachineUnloadReadResult(state, [], Unreachable: true, ex.Message, Snapshot: null);
         }
         finally
@@ -888,6 +1263,24 @@ public sealed partial class BackgroundMonitorService : IDisposable
             DisposeCtsAfterTasks(timeoutCts, readTask);
         }
     }
+
+    private static Action CreateSlidingTimeoutProgressCallback(
+        CancellationTokenSource timeoutCts,
+        int timeoutSec,
+        CancellationToken cancellationToken) =>
+        () =>
+        {
+            try
+            {
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSec));
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        };
 
     private async Task<MachineTailReadResult> ExecuteSingleMachineReadAsync(
         LogTailState state,
@@ -908,6 +1301,7 @@ public sealed partial class BackgroundMonitorService : IDisposable
         {
             _errorLogger.LogDiagnostic($"Rejected untrusted OTP log path for {state.Source}: '{state.Path}'.");
             state.ErrorText = "Cannot connect to server";
+            RecordStreamIoTelemetry(state.Source, "OTP", state.Path, isRealtimeLatencyEligible: false, isFastSkip: true, missingOptionalUnload: false, startedTimestamp: 0, timedOut: false, unreachable: true, state.ErrorText);
             return new MachineTailReadResult(state, [], 0, Unreachable: true, state.ErrorText, Snapshot: state.CreateSnapshot());
         }
 
@@ -915,20 +1309,26 @@ public sealed partial class BackgroundMonitorService : IDisposable
         if (isUnc && _cameraImageService.IsHostCircuitOpen(state.Path))
         {
             state.ErrorText = "Cannot connect to server";
+            RecordStreamIoTelemetry(state.Source, "OTP", state.Path, isRealtimeLatencyEligible: false, isFastSkip: true, missingOptionalUnload: false, startedTimestamp: 0, timedOut: false, unreachable: true, state.ErrorText);
             return new MachineTailReadResult(state, [], 0, Unreachable: true, state.ErrorText, Snapshot: state.CreateSnapshot());
         }
 
         if (!_inFlightStates.TryAdd(state, 0))
         {
+            const string inFlightMsg = "Read timed out (previous read still in flight)";
+            RecordStreamIoTelemetry(state.Source, "OTP", state.Path, isRealtimeLatencyEligible: false, isFastSkip: true, missingOptionalUnload: false, startedTimestamp: 0, timedOut: true, unreachable: false, inFlightMsg);
             return new MachineTailReadResult(
                 state,
                 [],
                 0,
                 Unreachable: false,
-                ErrorMessage: "Read timed out (previous read still in flight)",
+                ErrorMessage: inFlightMsg,
                 TimedOut: true,
                 Snapshot: null);
         }
+
+        bool isRealtimeAttempt = !isFullLoad && !isIncrementalCatchUp;
+        long ioStartTs = _timeProvider.GetTimestamp();
 
         CancellationTokenSource? timeoutCts = null;
         Task<MachineTailReadResult>? readTask = null;
@@ -943,20 +1343,8 @@ public sealed partial class BackgroundMonitorService : IDisposable
             }
 
             var token = timeoutCts.Token;
-            Action? onProgress = isFullLoad && timeoutSec > 0
-                ? () =>
-                {
-                    try
-                    {
-                        if (!cancellationToken.IsCancellationRequested)
-                        {
-                            timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSec));
-                        }
-                    }
-                    catch (ObjectDisposedException)
-                    {
-                    }
-                }
+            Action? onProgress = (isFullLoad || isIncrementalCatchUp) && timeoutSec > 0
+                ? CreateSlidingTimeoutProgressCallback(timeoutCts, timeoutSec, cancellationToken)
                 : null;
 
             workerStarted = true;
@@ -1001,7 +1389,14 @@ public sealed partial class BackgroundMonitorService : IDisposable
                     {
                         bool skipExisting = !isIncrementalCatchUp && workingState.SkipFirst && !workingState.Initialized;
                         long maxBytes = isIncrementalCatchUp ? 0 : RealtimeCatchUpMaxBytes;
-                        _tailReader.ReadLogTailUnits(workingState, units, skipExisting: skipExisting, maxBytes: maxBytes, cancellationToken: token);
+                        if (onProgress is not null)
+                        {
+                            _tailReader.ReadLogTailUnits(workingState, units, skipExisting: skipExisting, maxBytes: maxBytes, onProgress: onProgress, cancellationToken: token);
+                        }
+                        else
+                        {
+                            _tailReader.ReadLogTailUnits(workingState, units, skipExisting: skipExisting, maxBytes: maxBytes, cancellationToken: token);
+                        }
                     }
 
                     token.ThrowIfCancellationRequested();
@@ -1028,14 +1423,29 @@ public sealed partial class BackgroundMonitorService : IDisposable
                 TrackActiveWorkerTask(activeWorkerTasks, readTask);
             }
 
-            return await readTask.WaitAsync(token).ConfigureAwait(false);
+            var otpResult = await readTask.WaitAsync(token).ConfigureAwait(false);
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                RecordStreamIoTelemetry(
+                    state.Source,
+                    "OTP",
+                    state.Path,
+                    isRealtimeAttempt,
+                    isFastSkip: false,
+                    missingOptionalUnload: false,
+                    ioStartTs,
+                    otpResult.TimedOut,
+                    otpResult.Unreachable,
+                    otpResult.ErrorMessage);
+            }
+            return otpResult;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timeoutSec > 0)
         {
             bool callerWonAbort = Interlocked.CompareExchange(ref completionState, 2, 0) == 0;
             if (!callerWonAbort && Volatile.Read(ref completionState) == 1 && readTask is not null)
             {
-                return await AwaitCommittedReadResultAsync(
+                var committedOtp = await AwaitCommittedReadResultAsync(
                     readTask,
                     state,
                     cancellationToken,
@@ -1045,6 +1455,11 @@ public sealed partial class BackgroundMonitorService : IDisposable
                         _errorLogger.LogException(ex, $"TailRead error for {state.Source} ({state.Path})");
                         return new MachineTailReadResult(state, [], 0, Unreachable: true, ex.Message, Snapshot: null);
                     }).ConfigureAwait(false);
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    RecordStreamIoTelemetry(state.Source, "OTP", state.Path, isRealtimeAttempt, isFastSkip: false, missingOptionalUnload: false, ioStartTs, committedOtp.TimedOut, committedOtp.Unreachable, committedOtp.ErrorMessage);
+                }
+                return committedOtp;
             }
 
             if (readTask is not null)
@@ -1064,6 +1479,7 @@ public sealed partial class BackgroundMonitorService : IDisposable
                 state.ErrorText = msg;
             }
             _errorLogger.LogDiagnostic($"Tail read timed out for {state.Source} ({state.Path}) after {timeoutSec}s.");
+            RecordStreamIoTelemetry(state.Source, "OTP", state.Path, isRealtimeAttempt, isFastSkip: false, missingOptionalUnload: false, ioStartTs, timedOut: true, unreachable: false, msg);
             return new MachineTailReadResult(state, [], 0, Unreachable: false, ErrorMessage: msg, TimedOut: true, Snapshot: null);
         }
         catch (OperationCanceledException)
@@ -1091,6 +1507,7 @@ public sealed partial class BackgroundMonitorService : IDisposable
                 state.ErrorText = ex.Message;
             }
             _errorLogger.LogException(ex, $"TailRead error for {state.Source} ({state.Path})");
+            RecordStreamIoTelemetry(state.Source, "OTP", state.Path, isRealtimeAttempt, isFastSkip: false, missingOptionalUnload: false, ioStartTs, timedOut: false, unreachable: true, ex.Message);
             return new MachineTailReadResult(state, [], 0, Unreachable: true, ex.Message, Snapshot: null);
         }
         finally

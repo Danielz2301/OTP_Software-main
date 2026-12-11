@@ -517,7 +517,7 @@ public sealed class SettingsService : ISettingsService
                     string code = TryGetPropertyIgnoreCase(img, "code", out var c) && c.ValueKind == JsonValueKind.String
                         ? (c.GetString() ?? string.Empty).Trim()
                         : string.Empty;
-                    if (!string.IsNullOrEmpty(root) && !string.IsNullOrEmpty(code))
+                    if (!string.IsNullOrEmpty(root))
                     {
                         parsedImages.Add(new CameraImageConfig(root, code));
                     }

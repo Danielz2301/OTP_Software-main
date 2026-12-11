@@ -1297,6 +1297,7 @@ public sealed class GuiDisplayState : IDisposable
         unitConsecutiveNgs.EnsureCapacity(baseCount);
         consecutiveNg.Clear();
 
+        string[] pmntTokens = hasPmnt ? UnitFilterService.ParsePmntTokens(pmntPat) : [];
         var fixtureStats = new Dictionary<FixtureKey, FixtureAccumulator>(FixtureKeyComparer.Instance);
 
         for (int i = 0; i < baseCount; i++)
@@ -1307,7 +1308,7 @@ public sealed class GuiDisplayState : IDisposable
             }
 
             var u = baseScopeUnits[i];
-            if (hasPmnt && !Contains(u.Pmnt, pmntPat)) continue;
+            if (pmntTokens.Length > 0 && !UnitFilterService.MatchesPmntTokens(u.Pmnt, pmntTokens)) continue;
 
             scopeUnits.Add(u);
             if (!string.IsNullOrEmpty(u.Pmnt))
@@ -1422,7 +1423,7 @@ public sealed class GuiDisplayState : IDisposable
         string expectedSrc = ResolveExpectedSource(spec, machines, settings);
         bool hasSrc = expectedSrc.Length > 0;
         string pmntPat = spec.PmntPattern ?? string.Empty;
-        bool hasPmnt = pmntPat.Length > 0;
+        string[] pmntTokens = pmntPat.Length > 0 ? UnitFilterService.ParsePmntTokens(pmntPat) : [];
         string panelPat = spec.PanelPattern ?? string.Empty;
         bool hasPanel = panelPat.Length > 0;
         int previousShownCount = ShownUnits.Count;
@@ -1439,7 +1440,7 @@ public sealed class GuiDisplayState : IDisposable
             _baseScopeUnits.Add(u);
             changed = true;
 
-            if (hasPmnt && !Contains(u.Pmnt, pmntPat)) continue;
+            if (pmntTokens.Length > 0 && !UnitFilterService.MatchesPmntTokens(u.Pmnt, pmntTokens)) continue;
             if (_scopeShared)
             {
                 EnsureScopeMutable(preserveContents: true);

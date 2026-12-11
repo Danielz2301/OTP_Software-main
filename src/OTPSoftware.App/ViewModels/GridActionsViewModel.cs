@@ -43,8 +43,12 @@ public sealed class GridActionsViewModel : ViewModelBase
         CopyBluHeader = _localization.Get("Menu_CopyBluName");
         CopyPmntHeader = _localization.Get("Menu_CopyPmntCode");
         FilterPmntHeader = _localization.Get("Menu_FilterByThisPmnt");
+        AddPmntFilterHeader = _localization.Get("Menu_AddPmntToFilter");
         FilterPanelHeader = _localization.Get("Menu_FilterByThisPanel");
-        OpenImagesBothHeader = _localization.Get("Menu_OpenImageFolder");
+        OpenImagesLeftHeader = _localization.Get("Menu_OpenImageFolder");
+        OpenImagesRightHeader = string.Empty;
+        IsOpenImagesRightEnabled = false;
+        IsOpenImagesRightVisible = false;
     }
 
     public void RefreshLocalization(IReadOnlyDictionary<string, MachineConfig>? settings = null)
@@ -128,17 +132,29 @@ public sealed class GridActionsViewModel : ViewModelBase
         set { if (field != value) { field = value; OnPropertyChanged(); } }
     } = "Filter by this PMNT";
 
+    public string AddPmntFilterHeader
+    {
+        get => field;
+        set { if (field != value) { field = value; OnPropertyChanged(); } }
+    } = "Add PMNT to lot filter";
+
     public string FilterPanelHeader
     {
         get => field;
         set { if (field != value) { field = value; OnPropertyChanged(); } }
     } = "Filter by this Panel";
 
-    public string OpenImagesBothHeader
+    public string OpenImagesLeftHeader
     {
         get => field;
         set { if (field != value) { field = value; OnPropertyChanged(); } }
     } = "Open Camera Image Folder";
+
+    public string OpenImagesRightHeader
+    {
+        get => field;
+        set { if (field != value) { field = value; OnPropertyChanged(); } }
+    } = string.Empty;
 
     public bool IsCopyCellEnabled
     {
@@ -176,11 +192,23 @@ public sealed class GridActionsViewModel : ViewModelBase
         set { if (field != value) { field = value; OnPropertyChanged(); } }
     } = true;
 
-    public bool IsOpenImagesBothEnabled
+    public bool IsOpenImagesLeftEnabled
     {
         get => field;
         set { if (field != value) { field = value; OnPropertyChanged(); } }
     } = true;
+
+    public bool IsOpenImagesRightEnabled
+    {
+        get => field;
+        set { if (field != value) { field = value; OnPropertyChanged(); } }
+    }
+
+    public bool IsOpenImagesRightVisible
+    {
+        get => field;
+        set { if (field != value) { field = value; OnPropertyChanged(); } }
+    }
 
     /// <summary>
     /// Writes <paramref name="text"/> to the Windows clipboard asynchronously with retry/backoff when locked by another process.
@@ -289,6 +317,7 @@ public sealed class GridActionsViewModel : ViewModelBase
         IsCopyPmntEnabled = !string.IsNullOrWhiteSpace(pmnt);
 
         FilterPmntHeader = _localization.Format("Menu_FilterPmntFormat", pmnt);
+        AddPmntFilterHeader = _localization.Format("Menu_AddPmntToFilterFormat", pmnt);
         IsFilterPmntEnabled = !string.IsNullOrWhiteSpace(pmnt);
 
         FilterPanelHeader = _localization.Format("Menu_FilterPanelFormat", panel);
@@ -303,8 +332,11 @@ public sealed class GridActionsViewModel : ViewModelBase
 
         if (string.IsNullOrWhiteSpace(panel))
         {
-            OpenImagesBothHeader = _localization.Get("Menu_OpenImagesNoPanel");
-            IsOpenImagesBothEnabled = false;
+            OpenImagesLeftHeader = _localization.Get("Menu_OpenImagesNoPanel");
+            IsOpenImagesLeftEnabled = false;
+            OpenImagesRightHeader = string.Empty;
+            IsOpenImagesRightEnabled = false;
+            IsOpenImagesRightVisible = false;
         }
         else
         {
@@ -316,11 +348,32 @@ public sealed class GridActionsViewModel : ViewModelBase
                 imgs = mCfg.Images;
             }
 
-            OpenImagesBothHeader = _localization.Format("Menu_OpenImageFolderFormat", pShort);
-            IsOpenImagesBothEnabled =
-                !string.IsNullOrWhiteSpace(item?.CameraLogPath) ||
-                imgs.Count >= 1 ||
-                settings is null;
+            if (imgs.Count >= 2)
+            {
+                OpenImagesLeftHeader = _localization.Format("Menu_OpenImageFolderSideFormat", MainViewModel.ResolveCameraSideLabel(imgs, 0), pShort);
+                IsOpenImagesLeftEnabled = true;
+                OpenImagesRightHeader = _localization.Format("Menu_OpenImageFolderSideFormat", MainViewModel.ResolveCameraSideLabel(imgs, 1), pShort);
+                IsOpenImagesRightEnabled = true;
+                IsOpenImagesRightVisible = true;
+            }
+            else if (imgs.Count == 1)
+            {
+                OpenImagesLeftHeader = _localization.Format("Menu_OpenImageFolderSideFormat", MainViewModel.ResolveCameraSideLabel(imgs, 0), pShort);
+                IsOpenImagesLeftEnabled = true;
+                OpenImagesRightHeader = string.Empty;
+                IsOpenImagesRightEnabled = false;
+                IsOpenImagesRightVisible = false;
+            }
+            else
+            {
+                OpenImagesLeftHeader = _localization.Format("Menu_OpenImageFolderFormat", pShort);
+                IsOpenImagesLeftEnabled =
+                    !string.IsNullOrWhiteSpace(item?.CameraLogPath) ||
+                    settings is null;
+                OpenImagesRightHeader = string.Empty;
+                IsOpenImagesRightEnabled = false;
+                IsOpenImagesRightVisible = false;
+            }
         }
     }
 

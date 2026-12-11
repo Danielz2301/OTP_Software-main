@@ -724,6 +724,72 @@ public sealed class BackgroundMonitorResilienceP2Tests : IDisposable
         Assert.Single(result.Records);
     }
 
+    [Fact]
+    public async Task CatchUpMachinesAndUnloadLogs_WithActiveProgressBeyondTimeout_ResetsSlidingWatchdogAndStreamsUnloadBatches()
+    {
+        string dir = CreateTempDir();
+        string otpPath = Path.Combine(dir, "OTP_1.log");
+        string unloadPath = Path.Combine(dir, "UnLoad_1.log");
+        File.WriteAllText(otpPath, BuildOtpBlock("P_OTP", 1), Encoding.UTF8);
+        File.WriteAllText(unloadPath, BuildUnloadLine("P_U1", 1), Encoding.UTF8);
+
+        int maxQueuedRawLinesDuringCatchUp = -1;
+        var fakeReader = new ConfigurableTailReaderService
+        {
+            OnReadLogTailUnitsWithProgress = (state, units, _, maxBytes, onProgress, ct) =>
+            {
+                Assert.Equal(0, maxBytes);
+                Assert.NotNull(onProgress);
+                for (int i = 0; i < 4; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    Thread.Sleep(350);
+                    onProgress!();
+                }
+                units.Add(new UnitRecord { Index = 1, Source = state.Source, PanelName = "P_OTP", Timestamp = DateTime.Now });
+                state.Initialized = true;
+                return 1;
+            },
+            OnReadLogTailLinesWithProgress = (state, lines, _, maxBytes, _, _, onProgress, onBatchLines, ct) =>
+            {
+                Assert.Equal(0, maxBytes);
+                Assert.NotNull(onProgress);
+                Assert.NotNull(onBatchLines);
+                for (int i = 0; i < 4; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    Thread.Sleep(350);
+                    lines.Add(BuildUnloadLine($"P_U{i}", i).TrimEnd());
+                    onBatchLines!(lines);
+                    lines.Clear();
+                    maxQueuedRawLinesDuringCatchUp = Math.Max(maxQueuedRawLinesDuringCatchUp, lines.Count);
+                    onProgress!();
+                }
+                state.Initialized = true;
+            }
+        };
+
+        var monitor = Track(new BackgroundMonitorService(
+            tailReader: fakeReader,
+            trustedLogRoots: [dir]));
+
+        var otpState = new LogTailState { Path = otpPath, Source = "EQP1", Initialized = true };
+        var unloadState = new LogTailState { Path = unloadPath, Source = "EQP1", Initialized = true };
+
+        IReadOnlyList<MachineTailReadResult> otpRes =
+            await monitor.CatchUpMachinesLogsAsync([otpState], timeoutSec: 1);
+        MachineTailReadResult singleOtp = Assert.Single(otpRes);
+        Assert.False(singleOtp.TimedOut, singleOtp.ErrorMessage);
+        Assert.Single(singleOtp.Units);
+
+        IReadOnlyList<MachineUnloadReadResult> unloadRes =
+            await monitor.CatchUpUnloadLogsAsync([unloadState], timeoutSec: 1);
+        MachineUnloadReadResult singleUnload = Assert.Single(unloadRes);
+        Assert.False(singleUnload.TimedOut, singleUnload.ErrorMessage);
+        Assert.Equal(4, singleUnload.Records.Count);
+        Assert.Equal(0, maxQueuedRawLinesDuringCatchUp);
+    }
+
     private static IOException CreateIoExceptionWithHResult(int hResult, string message) =>
         new(message, hResult);
 
@@ -784,8 +850,10 @@ public sealed class BackgroundMonitorResilienceP2Tests : IDisposable
         public int TotalReadCalls => Volatile.Read(ref _totalReadCalls);
 
         public Action<LogTailState, List<string>, bool, long, bool, ReadOnlyMemory<byte>, CancellationToken>? OnReadLogTailLines { get; set; }
+        public Action<LogTailState, List<string>, bool, long, bool, ReadOnlyMemory<byte>, Action?, Action<IReadOnlyList<string>>?, CancellationToken>? OnReadLogTailLinesWithProgress { get; set; }
         public Action<LogTailState, Action<IReadOnlyList<string>, string>, long, DateTime?, DateTime?, ReadOnlyMemory<byte>, Action?, CancellationToken>? OnReadLogFamilyLinesFromStart { get; set; }
         public Func<LogTailState, List<UnitRecord>, bool, long, CancellationToken, int>? OnReadLogTailUnits { get; set; }
+        public Func<LogTailState, List<UnitRecord>, bool, long, Action?, CancellationToken, int>? OnReadLogTailUnitsWithProgress { get; set; }
         public Action<LogTailState, List<UnitRecord>, long, DateTime?, DateTime?, Action?, CancellationToken>? OnReadLogUnitsFromFile { get; set; }
 
         public LogTailState CreateTailState(string path, string source = "") => new() { Path = path, Source = source };
@@ -799,6 +867,17 @@ public sealed class BackgroundMonitorResilienceP2Tests : IDisposable
         public void ReadLogTailLines(LogTailState state, List<string> lines, bool skipExisting, long maxBytes, bool enableRolloverDrain, ReadOnlyMemory<byte> utf8LineContainsFilter, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _totalReadCalls);
+            OnReadLogTailLines?.Invoke(state, lines, skipExisting, maxBytes, enableRolloverDrain, utf8LineContainsFilter, cancellationToken);
+        }
+
+        public void ReadLogTailLines(LogTailState state, List<string> lines, bool skipExisting, long maxBytes, bool enableRolloverDrain, ReadOnlyMemory<byte> utf8LineContainsFilter, Action? onProgress, Action<IReadOnlyList<string>>? onBatchLines = null, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _totalReadCalls);
+            if (OnReadLogTailLinesWithProgress is not null)
+            {
+                OnReadLogTailLinesWithProgress(state, lines, skipExisting, maxBytes, enableRolloverDrain, utf8LineContainsFilter, onProgress, onBatchLines, cancellationToken);
+                return;
+            }
             OnReadLogTailLines?.Invoke(state, lines, skipExisting, maxBytes, enableRolloverDrain, utf8LineContainsFilter, cancellationToken);
         }
 
@@ -816,6 +895,16 @@ public sealed class BackgroundMonitorResilienceP2Tests : IDisposable
         public int ReadLogTailUnits(LogTailState state, List<UnitRecord> units, bool skipExisting = false, long maxBytes = 0, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _totalReadCalls);
+            return OnReadLogTailUnits?.Invoke(state, units, skipExisting, maxBytes, cancellationToken) ?? 0;
+        }
+
+        public int ReadLogTailUnits(LogTailState state, List<UnitRecord> units, bool skipExisting, long maxBytes, Action? onProgress, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _totalReadCalls);
+            if (OnReadLogTailUnitsWithProgress is not null)
+            {
+                return OnReadLogTailUnitsWithProgress(state, units, skipExisting, maxBytes, onProgress, cancellationToken);
+            }
             return OnReadLogTailUnits?.Invoke(state, units, skipExisting, maxBytes, cancellationToken) ?? 0;
         }
 

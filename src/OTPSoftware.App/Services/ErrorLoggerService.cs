@@ -113,6 +113,82 @@ public sealed class ErrorLoggerService
         LogError($"[DIAG] {message}", string.Empty);
     }
 
+    public IReadOnlyList<string> ReadRecentLines(int maxLines = 40)
+    {
+        if (maxLines <= 0)
+            return [];
+
+        try
+        {
+            string logPath = LogFilePath;
+            if (!File.Exists(logPath))
+                return [];
+
+            const int MaxTailBytes = 32 * 1024;
+            using var fs = new FileStream(
+                logPath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+
+            long length = fs.Length;
+            if (length <= 0)
+                return [];
+
+            bool truncatedStart = length > MaxTailBytes;
+            int toRead = (int)Math.Min(length, MaxTailBytes);
+            if (truncatedStart)
+            {
+                fs.Seek(-toRead, SeekOrigin.End);
+            }
+
+            byte[] buffer = new byte[toRead];
+            int totalRead = 0;
+            while (totalRead < toRead)
+            {
+                int n = fs.Read(buffer, totalRead, toRead - totalRead);
+                if (n <= 0)
+                    break;
+                totalRead += n;
+            }
+
+            if (totalRead == 0)
+                return [];
+
+            int startIdx = 0;
+            if (truncatedStart)
+            {
+                // Skip leading UTF-8 continuation bytes (10xxxxxx) when seeking mid-codepoint.
+                while (startIdx < totalRead && startIdx < 4 && (buffer[startIdx] & 0xC0) == 0x80)
+                {
+                    startIdx++;
+                }
+            }
+
+            string tailText = Encoding.UTF8.GetString(buffer, startIdx, totalRead - startIdx);
+            string[] rawLines = tailText.Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
+            int firstLine = truncatedStart && rawLines.Length > 1 ? 1 : 0;
+
+            var nonEmpty = new List<string>(Math.Min(maxLines, rawLines.Length));
+            for (int i = firstLine; i < rawLines.Length; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(rawLines[i]))
+                {
+                    nonEmpty.Add(rawLines[i]);
+                }
+            }
+
+            if (nonEmpty.Count <= maxLines)
+                return nonEmpty;
+
+            return nonEmpty.GetRange(nonEmpty.Count - maxLines, maxLines);
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     public void HandleStartupError(string message, Exception? exception = null, bool showMessageBox = true)
     {
         LogError(message, exception);

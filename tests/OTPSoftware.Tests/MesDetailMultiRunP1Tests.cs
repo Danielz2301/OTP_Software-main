@@ -787,4 +787,82 @@ public sealed class MesDetailMultiRunP1Tests
             Assert.Empty(abnormalRows);
         });
     }
+
+    [Fact]
+    public async Task MultiRun_Tier3MesLogFallbackWithoutUnloadAoiData_PreservesItemAoiMapOnLatestRunOnly()
+    {
+        await WpfStaTestHelper.RunAsync(async () =>
+        {
+            var defectPoint = CreatePoint(0.45f, 0.55f, defectCode: "MDBRP", defectGrade: "A", sizeRealMm: 1.5f);
+            DisplayRowViewModel item = CreateDisplayRow(
+                panelName: "PANEL_T3_MULTIRUN_AOI",
+                otpErrors: [],
+                aoiResult: "NG",
+                aoiDefectCode: "MDBRP",
+                aoiDefectGrade: "A",
+                aoiDefects: [defectPoint],
+                workStation: "AOI-9");
+
+            var run0MesOnly = new MesPanelDetailRecord
+            {
+                Machine = "MMAPI110",
+                PanelName = "PANEL_T3_MULTIRUN_AOI",
+                LogTime = "2026-11-30 10:00:00",
+                TestResult = "NG",
+                OtpDefectCode = "[OTP-XYLV-NG]",
+                Parameters = [new MesParameterRow(1, "XYLV", "White_Lv", "240", ">= 300.000", "NG", MesEvaluationStatus.Ng)],
+                HasUnloadAoiData = false
+            };
+
+            var run1MesOnly = new MesPanelDetailRecord
+            {
+                Machine = "MMAPI110",
+                PanelName = "PANEL_T3_MULTIRUN_AOI",
+                LogTime = "2026-11-30 10:05:00",
+                TestResult = "OK",
+                OtpDefectCode = "[OTP-XYLV-OK]",
+                Parameters = [new MesParameterRow(1, "XYLV", "White_Lv", "350", ">= 300.000", "OK", MesEvaluationStatus.Ok)],
+                HasUnloadAoiData = false
+            };
+
+            var releaseFallback = new TaskCompletionSource<MesDetailLoadPayload?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var loadingFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            using var vm = CreateViewModel(
+                item,
+                [],
+                mesFallbackLoaderAsync: (_, _) => releaseFallback.Task);
+
+            AoiDefectRowViewModel initialSelected = Assert.Single(vm.DefectRows);
+            vm.SelectedDefectRow = initialSelected;
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MesDetailViewModel.IsMesLoading) && !vm.IsMesLoading)
+                {
+                    loadingFinished.TrySetResult();
+                }
+            };
+
+            releaseFallback.SetResult(new MesDetailLoadPayload(item, [run0MesOnly, run1MesOnly], @"C:\Logs\MES_1.log"));
+            await loadingFinished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.True(vm.IsMultiRun);
+            Assert.Equal(1, vm.SelectedRunIndex);
+            Assert.StartsWith("NG", vm.AoiStatusText, StringComparison.Ordinal);
+            Assert.Equal("AOI-9", vm.AoiWorkStation);
+            Assert.Single(vm.DefectRows);
+            Assert.NotNull(vm.SelectedDefectRow);
+            Assert.Equal(defectPoint, vm.SelectedDefectRow!.Point);
+
+            // Older historical MES run must NOT falsely inherit the latest run's AOI defect map.
+            vm.SelectedRunIndex = 0;
+            Assert.Empty(vm.DefectRows);
+            Assert.Equal("-", vm.AoiWorkStation);
+
+            // Returning to latest run restores the panel's AOI fallback data.
+            vm.SelectedRunIndex = 1;
+            Assert.StartsWith("NG", vm.AoiStatusText, StringComparison.Ordinal);
+            Assert.Single(vm.DefectRows);
+        });
+    }
 }

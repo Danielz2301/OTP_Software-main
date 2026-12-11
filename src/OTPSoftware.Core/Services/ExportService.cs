@@ -404,6 +404,279 @@ public sealed class ExportService : IExportService
         }
     }
 
+    public static IReadOnlyList<ContainmentPanelRecord> BuildContainmentPanels(IReadOnlyList<UnitRecord> units)
+    {
+        if (units is null || units.Count == 0)
+            return [];
+
+        var ordered = new List<ContainmentAccumulator>();
+        var byPanel = new Dictionary<string, ContainmentAccumulator>(StringComparer.OrdinalIgnoreCase);
+
+        for (int i = 0; i < units.Count; i++)
+        {
+            UnitRecord? u = units[i];
+            if (u is null || string.IsNullOrWhiteSpace(u.PanelName))
+                continue;
+
+            string panelKey = u.PanelName.Trim();
+            if (!byPanel.TryGetValue(panelKey, out ContainmentAccumulator? acc))
+            {
+                acc = new ContainmentAccumulator(panelKey);
+                byPanel[panelKey] = acc;
+                ordered.Add(acc);
+            }
+
+            acc.AddRun(u, i);
+        }
+
+        if (ordered.Count == 0)
+            return [];
+
+        var result = new ContainmentPanelRecord[ordered.Count];
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            result[i] = ordered[i].ToRecord();
+        }
+        return result;
+    }
+
+    public static string BuildContainmentPanelsClipboardText(
+        IReadOnlyList<UnitRecord> units,
+        out int uniquePanelCount)
+    {
+        uniquePanelCount = 0;
+        if (units is null || units.Count == 0)
+            return string.Empty;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var sb = new StringBuilder();
+        for (int i = 0; i < units.Count; i++)
+        {
+            UnitRecord? u = units[i];
+            if (u is null || string.IsNullOrWhiteSpace(u.PanelName))
+                continue;
+
+            string panel = u.PanelName.Trim();
+            if (!seen.Add(panel))
+                continue;
+
+            if (uniquePanelCount > 0)
+            {
+                sb.AppendLine();
+            }
+            sb.Append(panel);
+            uniquePanelCount++;
+        }
+
+        return sb.ToString();
+    }
+
+    public async Task ExportContainmentPanelsCsvAsync(
+        IReadOnlyList<UnitRecord> units,
+        string path,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (SecurityPathValidator.HasUnsafePathChars(path) ||
+            SecurityPathValidator.ContainsRelativeTraversalSegment(path) ||
+            SecurityPathValidator.IsDeviceNamespacePrefix(path) ||
+            path.IndexOf(':', 2) >= 0)
+        {
+            throw new ArgumentException("Unsafe containment export path.", nameof(path));
+        }
+
+        if (units is null || units.Count == 0)
+            return;
+
+        IReadOnlyList<ContainmentPanelRecord> panels = BuildContainmentPanels(units);
+        if (panels.Count == 0)
+            return;
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string? dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        string tempPath = CreateTempSiblingPath(path);
+        try
+        {
+            var fs = await FileIoRetryHelper.ExecuteWithSharingRetryAsync(
+                () => new FileStream(
+                    tempPath,
+                    FileMode.Create,
+                    FileAccess.Write,
+                    FileShare.ReadWrite | FileShare.Delete,
+                    bufferSize: FileStreamBufferSize,
+                    useAsync: true),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            await using (fs.ConfigureAwait(false))
+            {
+                var writer = new StreamWriter(fs, Utf8WithBom, bufferSize: FileStreamBufferSize, leaveOpen: true);
+                await using (writer.ConfigureAwait(false))
+                {
+                    var sb = new StringBuilder(1024);
+                    sb.AppendLine("\"PanelName\",\"BluName\",\"Machines\",\"Pmnts\",\"RunCount\",\"FirstSeen\",\"LastSeen\",\"LotResult\",\"Errors\",\"AoiResult\",\"AoiDefectCode\"");
+
+                    foreach (ContainmentPanelRecord panel in panels)
+                    {
+                        AppendEscapedCsv(sb, ConvertToSafeCsvText(panel.PanelName));
+                        sb.Append(',');
+                        AppendEscapedCsv(sb, ConvertToSafeCsvText(panel.BluName));
+                        sb.Append(',');
+                        AppendEscapedCsv(sb, ConvertToSafeCsvText(panel.Machines));
+                        sb.Append(',');
+                        AppendEscapedCsv(sb, ConvertToSafeCsvText(panel.Pmnts));
+                        sb.Append(',');
+                        AppendEscapedCsv(sb, panel.RunCount.ToString(CultureInfo.InvariantCulture));
+                        sb.Append(',');
+                        AppendEscapedCsv(sb, panel.FirstSeen?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? string.Empty);
+                        sb.Append(',');
+                        AppendEscapedCsv(sb, panel.LastSeen?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? string.Empty);
+                        sb.Append(',');
+                        AppendEscapedCsv(sb, ConvertToSafeCsvText(panel.ResultSummary));
+                        sb.Append(',');
+                        AppendEscapedCsv(sb, ConvertToSafeCsvText(panel.Errors));
+                        sb.Append(',');
+                        AppendEscapedCsv(sb, ConvertToSafeCsvText(panel.AoiResult));
+                        sb.Append(',');
+                        AppendEscapedCsv(sb, ConvertToSafeCsvText(panel.AoiDefectCode));
+                        sb.AppendLine();
+
+                        if (sb.Length >= CsvFlushThresholdChars)
+                        {
+                            await FlushBuilderAsync(writer, sb, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+
+                    await FlushBuilderAsync(writer, sb, cancellationToken).ConfigureAwait(false);
+                    await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            FileIoRetryHelper.MoveFileWithRetry(tempPath, path, overwrite: true, cancellationToken: cancellationToken);
+        }
+        catch
+        {
+            CleanupTempFile(tempPath);
+            throw;
+        }
+    }
+
+    private sealed class ContainmentAccumulator(string panelName)
+    {
+        private readonly string _panelName = panelName;
+        private readonly List<string> _machines = [];
+        private readonly HashSet<string> _machineSet = new(StringComparer.OrdinalIgnoreCase);
+        private readonly List<string> _pmnts = [];
+        private readonly HashSet<string> _pmntSet = new(StringComparer.OrdinalIgnoreCase);
+        private readonly List<string> _errors = [];
+        private readonly HashSet<string> _errorSet = new(StringComparer.OrdinalIgnoreCase);
+        private int _runCount;
+        private DateTime? _firstSeen;
+        private DateTime? _lastSeen;
+        private bool _anyNg;
+        private bool _anyOk;
+        private long _latestOrderTicks = long.MinValue;
+        private int _latestOrderIdx = -1;
+        private bool _latestNg;
+        private string _bluName = string.Empty;
+        private string _aoiResult = string.Empty;
+        private string _aoiDefectCode = string.Empty;
+
+        public void AddRun(UnitRecord u, int sequenceIndex)
+        {
+            _runCount++;
+
+            if (!string.IsNullOrWhiteSpace(u.Source))
+            {
+                string src = u.Source.Trim();
+                if (_machineSet.Add(src))
+                    _machines.Add(src);
+            }
+
+            if (!string.IsNullOrWhiteSpace(u.Pmnt))
+            {
+                string pmnt = u.Pmnt.Trim();
+                if (_pmntSet.Add(pmnt))
+                    _pmnts.Add(pmnt);
+            }
+
+            bool isNg = u.IsNg;
+            if (isNg) _anyNg = true;
+            else _anyOk = true;
+
+            if (u.Errors is { Count: > 0 })
+            {
+                for (int i = 0; i < u.Errors.Count; i++)
+                {
+                    string err = u.Errors[i];
+                    if (!string.IsNullOrWhiteSpace(err) && _errorSet.Add(err.Trim()))
+                        _errors.Add(err.Trim());
+                }
+            }
+
+            if (u.Timestamp is { } ts)
+            {
+                if (_firstSeen is null || ts < _firstSeen.Value)
+                    _firstSeen = ts;
+                if (_lastSeen is null || ts > _lastSeen.Value)
+                    _lastSeen = ts;
+            }
+
+            long orderTicks = u.Timestamp?.Ticks ?? long.MinValue;
+            if (orderTicks > _latestOrderTicks || (orderTicks == _latestOrderTicks && sequenceIndex > _latestOrderIdx))
+            {
+                _latestOrderTicks = orderTicks;
+                _latestOrderIdx = sequenceIndex;
+                _latestNg = isNg;
+
+                if (!string.IsNullOrWhiteSpace(u.BluName))
+                    _bluName = u.BluName.Trim();
+                if (!string.IsNullOrWhiteSpace(u.AoiResult))
+                    _aoiResult = u.AoiResult.Trim();
+                if (!string.IsNullOrWhiteSpace(u.AoiDefectCode))
+                    _aoiDefectCode = u.AoiDefectCode.Trim();
+            }
+            else
+            {
+                if (string.IsNullOrEmpty(_bluName) && !string.IsNullOrWhiteSpace(u.BluName))
+                    _bluName = u.BluName.Trim();
+                if (string.IsNullOrEmpty(_aoiResult) && !string.IsNullOrWhiteSpace(u.AoiResult))
+                    _aoiResult = u.AoiResult.Trim();
+                if (string.IsNullOrEmpty(_aoiDefectCode) && !string.IsNullOrWhiteSpace(u.AoiDefectCode))
+                    _aoiDefectCode = u.AoiDefectCode.Trim();
+            }
+        }
+
+        public ContainmentPanelRecord ToRecord()
+        {
+            string resultSummary = _anyNg
+                ? (_anyOk ? (_latestNg ? "OK -> NG" : "NG -> OK") : "NG")
+                : "OK";
+
+            return new ContainmentPanelRecord
+            {
+                PanelName = _panelName,
+                BluName = _bluName,
+                Machines = string.Join(", ", _machines),
+                Pmnts = string.Join(", ", _pmnts),
+                RunCount = _runCount,
+                FirstSeen = _firstSeen,
+                LastSeen = _lastSeen,
+                AnyNg = _anyNg,
+                LatestNg = _latestNg,
+                ResultSummary = resultSummary,
+                Errors = string.Join(" | ", _errors),
+                AoiResult = _aoiResult,
+                AoiDefectCode = _aoiDefectCode
+            };
+        }
+    }
+
     public ShiftWindow GetShiftWindow(
         DateTime referenceTime,
         bool completedShift = false) =>

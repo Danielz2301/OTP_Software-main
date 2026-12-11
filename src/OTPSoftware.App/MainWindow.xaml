@@ -607,8 +607,9 @@
                 </Border>
             </StackPanel>
 
-            <!-- ROW 1: Compact Telemetry KPI Strip (~62px, Tabular Numerals & Semantic Accent Bars) -->
-            <Grid Grid.Row="1" Margin="0,0,0,8">
+            <!-- ROW 1: Compact Telemetry KPI Strip + Live Shift Forecast Strip -->
+            <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                <Grid Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1*"/>
                     <ColumnDefinition Width="0.9*"/>
@@ -1054,7 +1055,135 @@
                         </Grid>
                     </Grid>
                 </Border>
-            </Grid>
+                </Grid>
+
+                <!-- Live Shift Forecast Strip (2,700–3,500 Combined Target & Projected NG%) -->
+                <Border x:Name="bdrShiftForecast"
+                        Background="{StaticResource SurfaceCardBrush}"
+                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        ClipToBounds="True"
+                        ToolTip="{Binding ForecastTooltipText}">
+                    <Grid>
+                        <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource AccentCyanBrush}"/>
+                        <Viewbox Margin="12,5,10,5"
+                                 Stretch="Uniform"
+                                 StretchDirection="DownOnly"
+                                 HorizontalAlignment="Left"
+                                 VerticalAlignment="Center">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Block 0: Shift & Elapsed -->
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconClockGeometry}"
+                                          Style="{StaticResource VectorIconPathStyle}"
+                                          Width="13" Height="13"
+                                          Fill="{StaticResource AccentCyanBrush}"
+                                          Margin="0,0,6,0"/>
+                                    <TextBlock Text="{DynamicResource Forecast_StripLabel}"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Foreground="{StaticResource AccentCyanBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="lblForecastShiftSummary"
+                                               Text="{Binding ForecastShiftSummaryText}"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+
+                                <!-- Block 1: Shift Actual & Speed -->
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                    <Border Width="1" Height="14" Background="{StaticResource BorderHairlineBrush}" Margin="0,0,10,0"/>
+                                    <TextBlock Text="{DynamicResource Forecast_ActualLabel}"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,5,0"/>
+                                    <TextBlock x:Name="lblForecastActualPace"
+                                               Text="{Binding ForecastActualPaceText}"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+
+                                <!-- Block 2: Projected End-of-Shift Output vs 2,700-3,500 -->
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                    <Border Width="1" Height="14" Background="{StaticResource BorderHairlineBrush}" Margin="0,0,10,0"/>
+                                    <TextBlock Text="{DynamicResource Forecast_ProjectedOutputLabel}"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,5,0"/>
+                                    <TextBlock x:Name="lblForecastOutputValue"
+                                               Text="{Binding ForecastOutputValueText}"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               FontSize="12.5"
+                                               FontWeight="Bold"
+                                               Foreground="{Binding ForecastOutputColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,6,0"/>
+                                    <Border Background="{Binding ForecastOutputBgColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                            BorderBrush="{Binding ForecastOutputBorderColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="6,1"
+                                            VerticalAlignment="Center">
+                                        <TextBlock x:Name="lblForecastOutputBadge"
+                                                   Text="{Binding ForecastOutputBadgeText}"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   FontSize="10.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="{Binding ForecastOutputColor, Converter={StaticResource HexToFrozenBrushConverter}}"/>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Block 3: Projected End-of-Shift NG% -->
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                    <Border Width="1" Height="14" Background="{StaticResource BorderHairlineBrush}" Margin="0,0,10,0"/>
+                                    <TextBlock Text="{DynamicResource Forecast_ProjectedNgLabel}"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,5,0"/>
+                                    <TextBlock x:Name="lblForecastNgValue"
+                                               Text="{Binding ForecastNgValueText}"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               FontSize="12.5"
+                                               FontWeight="Bold"
+                                               Foreground="{Binding ForecastNgColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,6,0"/>
+                                    <Border Background="{Binding ForecastNgBgColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                            BorderBrush="{Binding ForecastNgBorderColor, Converter={StaticResource HexToFrozenBrushConverter}}"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="6,1"
+                                            VerticalAlignment="Center">
+                                        <TextBlock x:Name="lblForecastNgBadge"
+                                                   Text="{Binding ForecastNgBadgeText}"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   FontSize="10.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="{Binding ForecastNgColor, Converter={StaticResource HexToFrozenBrushConverter}}"/>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </Viewbox>
+                    </Grid>
+                </Border>
+            </StackPanel>
 
             <!-- ROW 2: Real-time Alert Banner (collapsed until IsAlertVisible) -->
             <Border Grid.Row="2"
@@ -1261,7 +1390,7 @@
                                        VerticalAlignment="Center"
                                        Margin="0,0,6,0"/>
                             <TextBox x:Name="txtSearchPMNT"
-                                     Width="96"
+                                     Width="140"
                                      MinHeight="36"
                                      FontSize="12.5"
                                      Text="{Binding SearchPmnt, UpdateSourceTrigger=PropertyChanged}"
@@ -1431,7 +1560,7 @@
                         <Button x:Name="btnOpenShiftHeatmap"
                                 Style="{StaticResource AccentOutlineButtonStyle}"
                                 MinHeight="36"
-                                Margin="0,2,0,2"
+                                Margin="0,2,8,2"
                                 Padding="12,4"
                                 FontSize="12.5"
                                 Command="{Binding OpenShiftHeatmapCommand}"
@@ -1443,6 +1572,24 @@
                                       VerticalAlignment="Center"
                                       Margin="0,0,6,0"/>
                                 <TextBlock Text="{DynamicResource Main_ShiftHeatmapBtn}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="btnExportReport"
+                                Style="{StaticResource AccentOutlineButtonStyle}"
+                                MinHeight="36"
+                                Margin="0,2,0,2"
+                                Padding="12,4"
+                                FontSize="12.5"
+                                Command="{Binding ExportReportCommand}"
+                                ToolTip="{DynamicResource Main_ExportReportTooltip}">
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                <Path Data="{StaticResource IconReportGeometry}"
+                                      Width="14" Height="14" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Main_ExportReportBtn}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </WrapPanel>
@@ -1569,21 +1716,55 @@
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </StackPanel>
-                                <Border Background="{StaticResource SurfaceInputBrush}"
-                                        BorderBrush="{StaticResource BorderHairlineBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="6"
-                                        Padding="8,4"
-                                        DockPanel.Dock="Right"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Center">
-                                    <TextBlock x:Name="lblFilteredCount"
-                                               Text="{Binding FilteredCountText}"
-                                               Style="{StaticResource TabularTextStyle}"
-                                               FontSize="12"
-                                               FontWeight="SemiBold"
-                                               Foreground="{StaticResource AccentCyanBrush}"/>
-                                </Border>
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button x:Name="btnCopyFilteredPanels"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            MinHeight="30"
+                                            Padding="10,3"
+                                            Margin="0,0,6,0"
+                                            FontSize="12"
+                                            Command="{Binding CopyFilteredPanelsCommand}"
+                                            ToolTip="{DynamicResource Tab_CopyPanelsTooltip}">
+                                        <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                            <Path Data="{StaticResource IconCopyGeometry}"
+                                                  Width="12" Height="12" Stretch="Uniform"
+                                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,5,0"/>
+                                            <TextBlock Text="{DynamicResource Tab_CopyPanelsBtn}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="btnExportContainmentCsv"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            MinHeight="30"
+                                            Padding="10,3"
+                                            Margin="0,0,8,0"
+                                            FontSize="12"
+                                            Command="{Binding ExportContainmentCsvCommand}"
+                                            ToolTip="{DynamicResource Tab_ExportLotCsvTooltip}">
+                                        <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                            <Path Data="{StaticResource IconLoadLogGeometry}"
+                                                  Width="12" Height="12" Stretch="Uniform"
+                                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,5,0"/>
+                                            <TextBlock Text="{DynamicResource Tab_ExportLotCsvBtn}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Border Background="{StaticResource SurfaceInputBrush}"
+                                            BorderBrush="{StaticResource BorderHairlineBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="8,4"
+                                            VerticalAlignment="Center">
+                                        <TextBlock x:Name="lblFilteredCount"
+                                                   Text="{Binding FilteredCountText}"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource AccentCyanBrush}"/>
+                                    </Border>
+                                </StackPanel>
                             </DockPanel>
 
                             <!-- Flattened High-FPS Virtualized DataGrid + Loading/Empty Overlays -->
@@ -1620,9 +1801,11 @@
                                             <MenuItem x:Name="cmiCopyPMNT" Header="{Binding GridActions.CopyPmntHeader}" IsEnabled="{Binding GridActions.IsCopyPmntEnabled}" Command="{Binding CopyPmntCommand}"/>
                                             <Separator/>
                                             <MenuItem x:Name="cmiFilterPMNT" Header="{Binding GridActions.FilterPmntHeader}" IsEnabled="{Binding GridActions.IsFilterPmntEnabled}" Command="{Binding FilterCurrentPmntCommand}"/>
+                                            <MenuItem x:Name="cmiAddPmntFilter" Header="{Binding GridActions.AddPmntFilterHeader}" IsEnabled="{Binding GridActions.IsFilterPmntEnabled}" Command="{Binding AddPmntToFilterCommand}"/>
                                             <MenuItem x:Name="cmiFilterPanel" Header="{Binding GridActions.FilterPanelHeader}" IsEnabled="{Binding GridActions.IsFilterPanelEnabled}" Command="{Binding FilterCurrentPanelCommand}"/>
                                             <Separator/>
-                                            <MenuItem x:Name="cmiOpenImagesBoth" Header="{Binding GridActions.OpenImagesBothHeader}" IsEnabled="{Binding GridActions.IsOpenImagesBothEnabled}" FontWeight="Bold" Command="{Binding OpenImagesBothCommand}"/>
+                                            <MenuItem x:Name="cmiOpenImagesLeft" Header="{Binding GridActions.OpenImagesLeftHeader}" IsEnabled="{Binding GridActions.IsOpenImagesLeftEnabled}" FontWeight="Bold" Command="{Binding OpenImagesLeftCommand}"/>
+                                            <MenuItem x:Name="cmiOpenImagesRight" Header="{Binding GridActions.OpenImagesRightHeader}" IsEnabled="{Binding GridActions.IsOpenImagesRightEnabled}" Visibility="{Binding GridActions.IsOpenImagesRightVisible, Converter={StaticResource BoolToVis}}" FontWeight="Bold" Command="{Binding OpenImagesRightCommand}"/>
                                         </ContextMenu>
                                     </DataGrid.ContextMenu>
                                     <DataGrid.Columns>
@@ -2108,10 +2291,22 @@
                                 Style="{StaticResource GhostButtonStyle}"
                                 MinWidth="36" MinHeight="36"
                                 Padding="6"
-                                Margin="4,0,8,0"
+                                Margin="4,0,4,0"
                                 ToolTip="{DynamicResource Footer_ProbeCamerasTooltip}"
                                 Command="{Binding RefreshCameraHealthCommand}">
                             <Path Data="{StaticResource IconRefreshGeometry}"
+                                  Style="{StaticResource VectorIconPathStyle}"
+                                  Width="14" Height="14"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                        <Button x:Name="btnSystemHealth"
+                                Style="{StaticResource GhostButtonStyle}"
+                                MinWidth="36" MinHeight="36"
+                                Padding="6"
+                                Margin="0,0,8,0"
+                                ToolTip="{DynamicResource Footer_SystemHealthTooltip}"
+                                Command="{Binding OpenSystemHealthCommand}">
+                            <Path Data="{StaticResource IconHealthGeometry}"
                                   Style="{StaticResource VectorIconPathStyle}"
                                   Width="14" Height="14"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>

@@ -400,14 +400,14 @@ public sealed class MesScanningAndCameraP3Tests : IDisposable
         Assert.Equal(0, shortReadService.Cache.Count);
 
         _ = shortReadService.ExtractRecentPanelRecords(mesPath, machine: "M1");
-        Assert.Equal(0, shortReadService.Cache.Count);
+        Assert.Equal(0, shortReadService.SpcScanCache.Count);
 
         _ = shortReadService.ExtractPanelRecordsInWindow(
             mesPath,
             new DateTime(2026, 12, 1, 0, 0, 0),
             new DateTime(2026, 12, 2, 23, 59, 59),
             machine: "M1");
-        Assert.Equal(0, shortReadService.Cache.Count);
+        Assert.Equal(0, shortReadService.SpcScanCache.Count);
     }
 
     [Fact]
@@ -747,6 +747,113 @@ public sealed class MesScanningAndCameraP3Tests : IDisposable
             string zhTooltip = vm.CameraHealthItems[0].ToolTip;
             Assert.Contains("路径:", zhTooltip, StringComparison.Ordinal);
         });
+    }
+
+    [Fact]
+    public async Task CameraImageService_SkipsTier3WhenDateFolderExists_AndBoundsTier3AndHandlesDuplicateCodes()
+    {
+        string dir = CreateTempDir();
+        string camRoot = Path.Combine(dir, "CamB2");
+        Directory.CreateDirectory(Path.Combine(camRoot, "202612", "03"));
+        Directory.CreateDirectory(Path.Combine(camRoot, "202501", "01", "OK_P_WRONG_SIDE_1203100000_B2"));
+
+        var svc = new CameraImageService();
+
+        // Standard date layout exists for timestamp -> Tier 3 must NOT crawl historical 202501 container.
+        string? skippedTier3 = await svc.FindPanelImageFolderAsync(
+            camRoot,
+            "P_WRONG_SIDE",
+            "B2",
+            new DateTime(2026, 12, 3, 10, 0, 0));
+        Assert.Null(skippedTier3);
+
+        // When timestamp is null, Tier 3 caps level-1 container scan to top 3 newest months.
+        string unknownRoot = Path.Combine(dir, "CamUnknown");
+        for (int m = 1; m <= 6; m++)
+        {
+            Directory.CreateDirectory(Path.Combine(unknownRoot, $"2026{m:D2}", "01"));
+        }
+        Directory.CreateDirectory(Path.Combine(unknownRoot, "202601", "01", "OK_P_OLD_MONTH_B2"));
+        Directory.CreateDirectory(Path.Combine(unknownRoot, "202606", "01", "OK_P_RECENT_MONTH_B2"));
+
+        Assert.Null(await svc.FindPanelImageFolderAsync(unknownRoot, "P_OLD_MONTH", "B2", timestamp: null));
+        Assert.NotNull(await svc.FindPanelImageFolderAsync(unknownRoot, "P_RECENT_MONTH", "B2", timestamp: null));
+
+        // Duplicate camera Code across enabled machines + shared endpoint with disabled earlier machine must not crash or hide.
+        string appDir = CreateTempDir("cam_dup");
+        string sharedCam = Path.Combine(appDir, "CamShared");
+        string otherCam = Path.Combine(appDir, "CamOther");
+        Directory.CreateDirectory(sharedCam);
+        Directory.CreateDirectory(otherCam);
+
+        string cfgDir = Path.Combine(appDir, "config");
+        Directory.CreateDirectory(cfgDir);
+        File.WriteAllText(
+            Path.Combine(cfgDir, "settings.json"),
+            JsonSerializer.Serialize(new
+            {
+                machines = new[]
+                {
+                    new { name = "M1", enabled = false, logPath = Path.Combine(appDir, "M1.log"), images = new[] { new { root = sharedCam, code = "A1" } } },
+                    new { name = "M2", enabled = true,  logPath = Path.Combine(appDir, "M2.log"), images = new[] { new { root = sharedCam, code = "A1" } } },
+                    new { name = "M3", enabled = true,  logPath = Path.Combine(appDir, "M3.log"), images = new[] { new { root = otherCam,  code = "A1" } } }
+                }
+            }),
+            Encoding.UTF8);
+
+        await WpfStaTestHelper.RunAsync(() =>
+        {
+            var vm = Track(new MainViewModel(
+                appRootDir: appDir,
+                dialogService: new CapturingDialogService(),
+                localizationService: new LocalizationService("en"),
+                enableHistoryPersistence: false));
+            vm.PersistUserStateOnClose = false;
+            vm.UiDispatcherOverride = WpfStaTestHelper.Dispatcher;
+
+            vm.MachineRows[0].Enabled = true;
+            vm.MachineRows[0].Enabled = false;
+
+            Assert.Equal(2, vm.CameraHealthItems.Count);
+            Assert.Contains(vm.CameraHealthItems, c => string.Equals(c.Root, sharedCam, StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(vm.CameraHealthItems, c => string.Equals(c.Root, otherCam, StringComparison.OrdinalIgnoreCase));
+        });
+    }
+
+    [Fact]
+    public async Task MesDetailService_SpcScansUseDedicatedBoundedCacheWithoutEvictingPanelLookups()
+    {
+        string dir = CreateTempDir();
+        string mesPath = Path.Combine(dir, "MES_1.log");
+
+        var sb = new StringBuilder();
+        sb.Append("[2026-12-01 10:00:00] send[LUATHREAD] <MESSAGE><HEADER></HEADER><BODY><PANELNAME>PANEL_KEEP</PANELNAME><OTPDEFECTCODE>[White_Lv]</OTPDEFECTCODE><OTPDEFECTVALUE>[White_Lv=330]</OTPDEFECTVALUE><TESTRESULT>OK</TESTRESULT></BODY></MESSAGE>\n");
+        for (int i = 0; i < 110; i++)
+        {
+            string stamp = new DateTime(2026, 12, 1, 10, 1, 0).AddMinutes(i).ToString("yyyy-MM-dd HH:mm:ss");
+            sb.Append($"[{stamp}] send[LUATHREAD] <MESSAGE><HEADER></HEADER><BODY><PANELNAME>P_{i:D3}</PANELNAME><OTPDEFECTCODE>[White_Lv]</OTPDEFECTCODE><OTPDEFECTVALUE>[White_Lv=335]</OTPDEFECTVALUE><TESTRESULT>OK</TESTRESULT></BODY></MESSAGE>\n");
+        }
+        File.WriteAllText(mesPath, sb.ToString(), Encoding.UTF8);
+
+        var sut = new MesDetailService();
+        IReadOnlyList<MesPanelDetailRecord> panelHits = await sut.FindMesPanelDetailsAsync(mesPath, "PANEL_KEEP", machine: "M1");
+        Assert.Single(panelHits);
+        Assert.Equal(1, sut.Cache.Count);
+
+        for (int i = 0; i < 105; i++)
+        {
+            DateTime start = new DateTime(2026, 12, 1, 10, 1, 0).AddMinutes(i);
+            _ = sut.ExtractPanelRecordsInWindow(mesPath, start, start.AddSeconds(30), machine: "M1");
+        }
+
+        // Single-panel lookup cache must NOT be evicted by 105 SPC window scans.
+        Assert.Equal(1, sut.Cache.Count);
+        Assert.True(sut.Cache.TryGetValue($"{Path.GetFullPath(mesPath)}|M1|PANEL_KEEP", out _));
+        Assert.InRange(sut.SpcScanCache.Count, 1, 4);
+
+        sut.ClearSpcScanCache();
+        Assert.Equal(0, sut.SpcScanCache.Count);
+        Assert.Equal(1, sut.Cache.Count);
     }
 
     private sealed class ShortReadStream(byte[] payload, int maxBytesReadable) : Stream

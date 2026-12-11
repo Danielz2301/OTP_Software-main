@@ -723,6 +723,145 @@ public sealed class LogTailParserAndEnrichmentP3Tests : IDisposable
         Assert.Contains(after, l => l.Contains("ACTIVE_AFTER", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void DrainRotatedArchives_WhenIntermediateArchiveFailsToOpen_DoesNotSkipItAndRecoversOnNextPoll()
+    {
+        string dir = CreateTempDir();
+        string activePath = Path.Combine(dir, "OTP_1.log");
+        string rot1Path = Path.Combine(dir, "OTP_1.1.log");
+        string rot2Path = Path.Combine(dir, "OTP_1.2.log");
+        var baseUtc = new DateTime(2026, 12, 1, 16, 0, 0, DateTimeKind.Utc);
+        var baseTs = new DateTime(2026, 12, 1, 16, 0, 0);
+
+        var initSb = new StringBuilder();
+        for (int i = 0; i < 40; i++)
+        {
+            initSb.Append(BuildOtpBlock($"INIT_{i:D3}", baseTs.AddSeconds(i)));
+        }
+        File.WriteAllText(activePath, initSb.ToString(), Encoding.UTF8);
+        File.SetCreationTimeUtc(activePath, baseUtc);
+
+        var reader = new LogTailReaderService();
+        var state = reader.CreateTailState(activePath, "EQP1");
+        var units = new List<UnitRecord>();
+        Assert.Equal(40, reader.ReadLogTailUnits(state, units));
+
+        // Append trailing block to active -> rotate to .2, create .1 (locked exclusively so OpenSharedReadStreamWithRetry fails),
+        // and create new active OTP_1.log.
+        File.AppendAllText(activePath, BuildOtpBlock("ROT2_TAIL", baseTs.AddMinutes(1)), Encoding.UTF8);
+        File.Move(activePath, rot2Path);
+
+        File.WriteAllText(rot1Path, BuildOtpBlock("ROT1_MID", baseTs.AddMinutes(2)), Encoding.UTF8);
+        File.SetCreationTimeUtc(rot1Path, baseUtc.AddMinutes(2));
+
+        File.WriteAllText(activePath, BuildOtpBlock("ACTIVE_NEW", baseTs.AddMinutes(3)), Encoding.UTF8);
+        File.SetCreationTimeUtc(activePath, baseUtc.AddMinutes(3));
+
+        using (var exclusiveLock = new FileStream(rot1Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            // Poll 1: .2 drains cleanly, .1 fails to open -> must NOT skip .1 and advance to activePath.
+            int poll1Count = reader.ReadLogTailUnits(state, units);
+            Assert.Equal(1, poll1Count);
+            Assert.Equal("ROT2_TAIL", units[^1].PanelName);
+            Assert.Equal(1, state.RolloverDrainRetryCount);
+            Assert.False(string.IsNullOrEmpty(state.ErrorText));
+            Assert.DoesNotContain(units, u => u.PanelName == "ACTIVE_NEW");
+        }
+
+        // Poll 2: .1 is unlocked -> recovers ROT1_MID and then reads ACTIVE_NEW cleanly.
+        int poll2Count = reader.ReadLogTailUnits(state, units);
+        Assert.Equal(2, poll2Count);
+        Assert.Equal(0, state.RolloverDrainRetryCount);
+        Assert.Null(state.ErrorText);
+        Assert.Equal(["ROT2_TAIL", "ROT1_MID", "ACTIVE_NEW"], units.Skip(40).Select(u => u.PanelName).ToArray());
+    }
+
+    [Fact]
+    public void ReadLogUnitsFromFile_WhenIntermediateArchiveFailsToOpen_ResetsOpenBlockStateWithoutCrossGapStitching()
+    {
+        string dir = CreateTempDir();
+        string activePath = Path.Combine(dir, "OTP_1.log");
+        string rot1Path = Path.Combine(dir, "OTP_1.1.log");
+        string rot2Path = Path.Combine(dir, "OTP_1.2.log");
+        var baseUtc = new DateTime(2026, 12, 1, 17, 0, 0, DateTimeKind.Utc);
+        var baseTs = new DateTime(2026, 12, 1, 17, 0, 0);
+
+        File.WriteAllText(
+            rot2Path,
+            BuildOtpBlock("ROT2_OK", baseTs) +
+            "[2026-12-01 17:00:10.000] [GovionLogger.cpp:100] START***\r\n" +
+            "[2026-12-01 17:00:10.100] [GovionLogger.cpp:101] PANELNAME: ARCH_OPEN_UNCLOSED\r\n" +
+            "[2026-12-01 17:00:10.150] [GovionLogger.cpp:101] OTP-POWERON NG\r\n",
+            Encoding.UTF8);
+        File.SetCreationTimeUtc(rot2Path, baseUtc);
+
+        File.WriteAllText(rot1Path, BuildOtpBlock("ROT1_LOCKED", baseTs.AddMinutes(1)), Encoding.UTF8);
+        File.SetCreationTimeUtc(rot1Path, baseUtc.AddMinutes(1));
+
+        File.WriteAllText(
+            activePath,
+            "[2026-12-01 17:02:00.100] [GovionLogger.cpp:101] PANELNAME: ACTIVE_ORPHAN\r\n" +
+            "[2026-12-01 17:02:00.200] [GovionLogger.cpp:102] END***\r\n" +
+            BuildOtpBlock("ACTIVE_CLEAN", baseTs.AddMinutes(3)),
+            Encoding.UTF8);
+        File.SetCreationTimeUtc(activePath, baseUtc.AddMinutes(2));
+
+        var reader = new LogTailReaderService();
+        var state = reader.CreateTailState(activePath, "EQP1");
+        var units = new List<UnitRecord>();
+
+        using var exclusiveLock = new FileStream(rot1Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        reader.ReadLogUnitsFromFile(state, units);
+
+        Assert.False(string.IsNullOrEmpty(state.ErrorText));
+        Assert.Equal(["ROT2_OK", "ACTIVE_CLEAN"], units.Select(u => u.PanelName).ToArray());
+        Assert.DoesNotContain(units, u => u.PanelName is "ARCH_OPEN_UNCLOSED" or "ACTIVE_ORPHAN");
+        Assert.All(units, u => Assert.False(u.IsNg));
+    }
+
+    [Fact]
+    public void ReadLogTailLines_WithOnProgressAndBatchCallback_StreamsRealMultiChunkUnloadDataWithoutBufferingAllLines()
+    {
+        string dir = CreateTempDir();
+        string unloadPath = Path.Combine(dir, "UnLoad_1.log");
+
+        // Write > 4.5 MB so ReadStreamLines executes multiple 4 MB chunks.
+        string payloadPad = new('X', 2048);
+        var sb = new StringBuilder(5 * 1024 * 1024);
+        for (int i = 0; i < 2400; i++)
+        {
+            sb.Append($"[2026-12-01 18:00:00.000] Send UI information:{{\"panelName\":\"STREAM_{i:D4}\",\"pad\":\"{payloadPad}\"}}\r\n");
+        }
+        File.WriteAllText(unloadPath, sb.ToString(), Encoding.UTF8);
+
+        var reader = new LogTailReaderService();
+        var state = reader.CreateTailState(unloadPath, "EQP1");
+        var lines = new List<string>();
+        int progressCount = 0;
+        int batchCallCount = 0;
+        int streamedLineCount = 0;
+
+        reader.ReadLogTailLines(
+            state,
+            lines,
+            skipExisting: false,
+            maxBytes: 0,
+            enableRolloverDrain: true,
+            utf8LineContainsFilter: "Send UI information:"u8.ToArray(),
+            onProgress: () => progressCount++,
+            onBatchLines: batch =>
+            {
+                batchCallCount++;
+                streamedLineCount += batch.Count;
+            });
+
+        Assert.True(progressCount >= 2);
+        Assert.True(batchCallCount >= 2);
+        Assert.Equal(2400, streamedLineCount);
+        Assert.Empty(lines);
+        Assert.True(state.Initialized);
+    }
+
     private static TimeZoneInfo CreateTestDstTimeZone()
     {
         var transitionStart = TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), month: 3, week: 2, dayOfWeek: DayOfWeek.Sunday);

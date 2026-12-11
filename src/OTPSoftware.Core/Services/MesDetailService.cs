@@ -68,6 +68,7 @@ public sealed partial class MesDetailService : IMesDetailService
     };
 
     private readonly LruMemoryCache<string, CacheEntry> _cache = new(capacity: 100, StringComparer.OrdinalIgnoreCase);
+    private readonly LruMemoryCache<string, CacheEntry> _spcScanCache = new(capacity: 4, StringComparer.OrdinalIgnoreCase);
     private readonly IUnloadEnrichmentStore _unloadStore;
     private readonly IHistoryStore? _historyStore;
     private readonly Dictionary<string, RangeRule> _rangeRules;
@@ -243,6 +244,10 @@ public sealed partial class MesDetailService : IMesDetailService
     }
 
     public LruMemoryCache<string, CacheEntry> Cache => _cache;
+
+    public LruMemoryCache<string, CacheEntry> SpcScanCache => _spcScanCache;
+
+    public void ClearSpcScanCache() => _spcScanCache.Clear();
 
     internal bool SharesUnloadStore(IUnloadEnrichmentStore store) =>
         ReferenceEquals(_unloadStore, store);
@@ -543,7 +548,7 @@ public sealed partial class MesDetailService : IMesDetailService
         if (isNum) return inRange ? "OK" : "NG";
         if (IsExplicitNgToken(valStr)) return "NG";
         if (valStr.Equals("OK", StringComparison.OrdinalIgnoreCase)) return "OK";
-        return groupIsNg ? "NG" : "OK";
+        return groupIsNg ? "NG" : "N/A";
     }
 
     public MesParameterEvaluation EvaluateParameter(string? paramName, string? paramValue, bool groupIsNg = false)

@@ -580,22 +580,53 @@ public sealed partial class MainViewModel
         StopBackgroundActivities();
     }
 
+    private sealed class CameraEndpointKeyComparer : IEqualityComparer<(string Code, string Root)>
+    {
+        public static readonly CameraEndpointKeyComparer Instance = new();
+
+        public bool Equals((string Code, string Root) x, (string Code, string Root) y) =>
+            StringComparer.OrdinalIgnoreCase.Equals(x.Code, y.Code) &&
+            StringComparer.OrdinalIgnoreCase.Equals(x.Root, y.Root);
+
+        public int GetHashCode((string Code, string Root) obj) =>
+            HashCode.Combine(
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Code),
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Root));
+    }
+
     internal IReadOnlyList<CameraEndpointDescriptor> GetEnabledCameraEndpoints()
     {
         var enabledMachines = new HashSet<string>(
             MachineRows.Where(m => m.Enabled).Select(m => m.Name),
             StringComparer.OrdinalIgnoreCase);
 
-        return _cameraImageService.GetCameraEndpoints(_settings)
+        if (enabledMachines.Count == 0)
+        {
+            return [];
+        }
+
+        // Restrict to enabled machines before GetCameraEndpoints deduplicates (Code, Root).
+        var enabledConfigs = _settings.Machines
+            .Where(m => enabledMachines.Contains(m.Name))
+            .ToArray();
+        var filteredSettings = _settings with { Machines = enabledConfigs };
+
+        return _cameraImageService.GetCameraEndpoints(filteredSettings)
             .Where(ep => string.IsNullOrWhiteSpace(ep.Machine) || enabledMachines.Contains(ep.Machine))
             .ToList();
     }
 
     private void SyncCameraHealthBadgesToEnabledMachines()
     {
-        var existingByCode = CameraHealthItems.ToDictionary(c => c.Code, StringComparer.OrdinalIgnoreCase);
+        var existingByCodeAndRoot = new Dictionary<(string Code, string Root), CameraHealthStatus>(
+            CameraEndpointKeyComparer.Instance);
+        foreach (var item in CameraHealthItems)
+        {
+            existingByCodeAndRoot.TryAdd((item.Code, item.Root), item);
+        }
+
         var enabledEndpoints = GetEnabledCameraEndpoints();
-        var next = enabledEndpoints.Select(ep => existingByCode.TryGetValue(ep.Code, out var prev)
+        var next = enabledEndpoints.Select(ep => existingByCodeAndRoot.TryGetValue((ep.Code, ep.Root), out var prev)
             ? prev
             : new CameraHealthStatus
             {
@@ -820,8 +851,11 @@ public sealed partial class MainViewModel
             _unloadIncompleteMachines.Clear();
             _unloadVerifiedHealthyMachines.Clear();
             _unfilteredConsecutiveNg.Clear();
+            IsAlertVisible = false;
             _latestAlertPanelName = null;
             _latestAlertSource = null;
+            _latestAlertFixtureKey = null;
+            _latestAlertFixtureResetObserved = false;
             _latestAlertSeverityTier = 0;
             _latestAlertStreak = 0;
 
@@ -1037,19 +1071,23 @@ public sealed partial class MainViewModel
             foreach (var r in results)
             {
                 var st = r.State;
+                string? errText = !string.IsNullOrWhiteSpace(r.ErrorMessage) ? r.ErrorMessage : (r.Snapshot?.ErrorText ?? st.ErrorText);
                 if (r.TimedOut)
                 {
-                    string? errText = !string.IsNullOrWhiteSpace(r.ErrorMessage) ? r.ErrorMessage : (r.Snapshot?.ErrorText ?? st.ErrorText);
                     string detail = !string.IsNullOrWhiteSpace(errText) ? $"\n({errText})" : string.Empty;
                     warnings.Add(_localization.Format("Dlg_TimedOutReadingLogFormat", st.Source, st.Path, detail));
                     continue;
                 }
-                if (r.Unreachable || !(r.Snapshot?.Initialized ?? st.Initialized))
+                bool initialized = r.Snapshot?.Initialized ?? st.Initialized;
+                bool hasError = !string.IsNullOrWhiteSpace(errText);
+                if (r.Unreachable || !initialized || hasError)
                 {
-                    string? errText = !string.IsNullOrWhiteSpace(r.ErrorMessage) ? r.ErrorMessage : (r.Snapshot?.ErrorText ?? st.ErrorText);
                     string detail = !string.IsNullOrWhiteSpace(errText) ? $"\n({errText})" : string.Empty;
                     warnings.Add(_localization.Format("Dlg_CannotConnectLogFormat", st.Source, st.Path, detail));
-                    continue;
+                    if (r.Unreachable || !initialized || r.Units.Count == 0)
+                    {
+                        continue;
+                    }
                 }
 
                 if (r.Units.Count > 0)
@@ -1549,19 +1587,28 @@ public sealed partial class MainViewModel
         Func<TRecord, DateTime?> getTimestamp,
         bool wasSkipFirst)
     {
-        if (snapshot is null ||
-            wasSkipFirst ||
-            readIncomplete ||
+        if (snapshot is null || wasSkipFirst)
+            return null;
+
+        string machineKey = (snapshot.Source ?? string.Empty).Trim();
+        if (snapshot.HadRolloverGap || (snapshot.Rotated && snapshot.DrainedFilesCount == 0))
+        {
+            if (machineKey.Length > 0)
+            {
+                InvalidateCheckpointEligibility(machineKey, streamKind);
+            }
+            return null;
+        }
+
+        if (readIncomplete ||
             !string.IsNullOrWhiteSpace(snapshot.ErrorText) ||
             !snapshot.Initialized ||
             snapshot.SafeCheckpointOffset <= 0 ||
-            snapshot.HeadSampleLength <= 0 ||
-            (snapshot.Rotated && snapshot.DrainedFilesCount == 0))
+            snapshot.HeadSampleLength <= 0)
         {
             return null;
         }
 
-        string machineKey = (snapshot.Source ?? string.Empty).Trim();
         if (machineKey.Length == 0)
             return null;
 
@@ -1595,6 +1642,7 @@ public sealed partial class MainViewModel
     {
         if (snapshot is null ||
             readIncomplete ||
+            snapshot.HadRolloverGap ||
             !string.IsNullOrWhiteSpace(snapshot.ErrorText) ||
             !snapshot.Initialized ||
             snapshot.SafeCheckpointOffset <= 0 ||
@@ -1997,6 +2045,8 @@ public sealed partial class MainViewModel
                     },
                     unloadStatesProvider: GetActiveUnloadRealtimeStates,
                     onUnloadPollCompleted: CompleteUnloadRealtimePoll);
+
+                QueueAutoReportCheckIfNeeded(hasNewUnits: true);
 
                 DateTime localNow = _timeProvider.GetLocalNow().DateTime;
                 int prunedFromRam = PruneMemoryIfMidnightCrossed();
@@ -2862,8 +2912,10 @@ public sealed partial class MainViewModel
 
             int consecThreshold = _tuning.ConsecutiveNgThreshold;
             UnitRecord? bestAlertUnit = null;
+            (string Source, string Pmnt)? bestFixtureKey = null;
             int bestAlertTier = 0;
             int bestAlertStreak = 0;
+            bool bestCanTrigger = false;
 
             foreach (var unit in newUnitsList)
             {
@@ -2876,23 +2928,27 @@ public sealed partial class MainViewModel
 
                 if (streak <= 0) streak = 1;
                 int tier = streak >= consecThreshold ? 2 : 1;
+                var candidateKey = GetAlertFixtureKey(unit);
+                bool canTrigger = ShouldRaiseOrUpdateAlert(tier, streak, candidateKey);
                 if (bestAlertUnit is null ||
-                    tier > bestAlertTier ||
-                    (tier == bestAlertTier && streak >= bestAlertStreak))
+                    (canTrigger && !bestCanTrigger) ||
+                    (canTrigger == bestCanTrigger &&
+                     (tier > bestAlertTier || (tier == bestAlertTier && streak >= bestAlertStreak))))
                 {
                     bestAlertUnit = unit;
+                    bestFixtureKey = candidateKey;
                     bestAlertTier = tier;
                     bestAlertStreak = streak;
+                    bestCanTrigger = canTrigger;
                 }
             }
 
-            if (bestAlertUnit is not null &&
-                (!IsAlertVisible ||
-                 bestAlertTier > _latestAlertSeverityTier ||
-                 (bestAlertTier == _latestAlertSeverityTier && bestAlertStreak >= _latestAlertStreak)))
+            if (bestAlertUnit is not null && bestCanTrigger)
             {
                 _latestAlertPanelName = bestAlertUnit.PanelName;
                 _latestAlertSource = bestAlertUnit.Source;
+                _latestAlertFixtureKey = bestFixtureKey;
+                _latestAlertFixtureResetObserved = false;
                 _latestAlertSeverityTier = bestAlertTier;
                 _latestAlertStreak = bestAlertStreak;
                 IsAlertVisible = true;
@@ -2937,6 +2993,11 @@ public sealed partial class MainViewModel
         if (siblingUnloadReassigned || siblingRowRefreshed)
         {
             RequestThrottledShiftHeatmapSync();
+        }
+
+        if (hasNewUnits || prunedFromRam > 0)
+        {
+            InvalidateShiftForecastCache();
         }
 
         if (hasNewUnits || siblingUnloadReassigned || prunedFromRam > 0 || presetRolledOver || (dayRolledOver && _activeTimePreset != TimePresetFilter.None))
@@ -3026,6 +3087,16 @@ public sealed partial class MainViewModel
                 SetStatusLoc("Status_MonitoringParallel", "#10B981");
                 _rtHadProblem = false;
             }
+        }
+
+        QueueAutoReportCheckIfNeeded(hasNewUnits);
+        if (_lastShiftForecast is null || _lastForecastAllUnitsCount != DisplayState.AllUnits.Count)
+        {
+            RefreshShiftForecast();
+        }
+        else if (!hasNewUnits)
+        {
+            RefreshShiftForecastIfDue();
         }
     }
 
@@ -3153,16 +3224,16 @@ public sealed partial class MainViewModel
         _unfilteredConsecutiveNg.Clear();
         for (int i = 0; i < units.Count; i++)
         {
-            _ = UpdateUnfilteredConsecutiveNg(units[i]);
+            _ = UpdateUnfilteredConsecutiveNg(units[i], trackAlertReset: false);
         }
     }
 
-    private int UpdateUnfilteredConsecutiveNg(UnitRecord unit)
+    private int UpdateUnfilteredConsecutiveNg(UnitRecord unit, bool trackAlertReset = true)
     {
-        if (string.IsNullOrEmpty(unit.Pmnt))
+        if (string.IsNullOrWhiteSpace(unit.Pmnt))
             return unit.IsNg ? 1 : 0;
 
-        var key = (unit.Source ?? string.Empty, unit.Pmnt);
+        var key = (unit.Source?.Trim() ?? string.Empty, unit.Pmnt.Trim());
         if (unit.IsNg)
         {
             _unfilteredConsecutiveNg.TryGetValue(key, out int prev);
@@ -3172,7 +3243,38 @@ public sealed partial class MainViewModel
         }
 
         _unfilteredConsecutiveNg.Remove(key);
+        if (trackAlertReset &&
+            IsAlertVisible &&
+            _latestAlertFixtureKey is { } activeKey &&
+            AreSameAlertFixture(key, activeKey))
+        {
+            _latestAlertFixtureResetObserved = true;
+        }
         return 0;
+    }
+
+    private static (string Source, string Pmnt)? GetAlertFixtureKey(UnitRecord unit) =>
+        string.IsNullOrWhiteSpace(unit.Pmnt)
+            ? null
+            : (unit.Source?.Trim() ?? string.Empty, unit.Pmnt.Trim());
+
+    private static bool AreSameAlertFixture((string Source, string Pmnt)? a, (string Source, string Pmnt)? b) =>
+        a is { } fa && b is { } fb &&
+        StringComparer.OrdinalIgnoreCase.Equals(fa.Source, fb.Source) &&
+        StringComparer.OrdinalIgnoreCase.Equals(fa.Pmnt, fb.Pmnt);
+
+    private bool ShouldRaiseOrUpdateAlert(int tier, int streak, (string Source, string Pmnt)? fixtureKey)
+    {
+        if (!IsAlertVisible || tier > _latestAlertSeverityTier)
+            return true;
+
+        if (tier < _latestAlertSeverityTier)
+            return false;
+
+        if (!AreSameAlertFixture(fixtureKey, _latestAlertFixtureKey))
+            return true;
+
+        return (tier >= 2 && _latestAlertFixtureResetObserved) || streak >= _latestAlertStreak;
     }
 
     private string BuildCameraHealthToolTip(CameraHealthStatus status)

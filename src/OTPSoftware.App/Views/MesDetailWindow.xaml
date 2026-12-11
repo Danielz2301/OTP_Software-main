@@ -975,7 +975,26 @@
                     </TextBlock>
                 </Border>
 
+                <Button Command="{Binding OpenLeftImageFolderCommand}"
+                        Visibility="{Binding HasSplitImageButtons, Converter={StaticResource BoolToVis}}"
+                        Style="{StaticResource AccentOutlineButtonStyle}"
+                        MinHeight="36"
+                        Padding="14,6"
+                        Margin="0,0,8,0"
+                        Content="{Binding LeftImageFolderButtonText}"
+                        ToolTip="{Binding LeftImageFolderTooltip}"/>
+
+                <Button Command="{Binding OpenRightImageFolderCommand}"
+                        Visibility="{Binding HasSplitImageButtons, Converter={StaticResource BoolToVis}}"
+                        Style="{StaticResource AccentOutlineButtonStyle}"
+                        MinHeight="36"
+                        Padding="14,6"
+                        Margin="0,0,8,0"
+                        Content="{Binding RightImageFolderButtonText}"
+                        ToolTip="{Binding RightImageFolderTooltip}"/>
+
                 <Button Command="{Binding OpenImageFolderCommand}"
+                        Visibility="{Binding ShowSingleImageFolderButton, Converter={StaticResource BoolToVis}}"
                         IsEnabled="{Binding CanOpenImageFolder}"
                         Style="{StaticResource AccentOutlineButtonStyle}"
                         MinHeight="36"

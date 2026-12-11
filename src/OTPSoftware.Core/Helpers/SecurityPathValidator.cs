@@ -15,6 +15,8 @@ public static class SecurityPathValidator
 
     private static readonly SearchValues<char> UnsafePathChars = SearchValues.Create("\"\0\r\n");
 
+    private static readonly SearchValues<char> ForbiddenPathSegmentChars = SearchValues.Create(":*?<>|");
+
     private static readonly SearchValues<char> ForbiddenUncHostChars = SearchValues.Create("[]%/\\@*?<>|");
 
     private static bool IsDirectorySeparator(char ch) => ch is '\\' or '/';
@@ -176,7 +178,7 @@ public static class SecurityPathValidator
         }
 
         bool isUnc = IsUncLikePath(trimmed);
-        if (HasReservedWindowsDeviceSegment(trimmed, isUnc))
+        if (HasUnsafePathSegment(trimmed, isUnc))
             return false;
 
         if (!isUnc)
@@ -205,7 +207,7 @@ public static class SecurityPathValidator
                 if (IsDeviceNamespacePrefix(trimmedRoot) ||
                     ContainsRelativeTraversalSegment(trimmedRoot) ||
                     !IsUncLikePath(trimmedRoot) ||
-                    HasReservedWindowsDeviceSegment(trimmedRoot, isUnc: true))
+                    HasUnsafePathSegment(trimmedRoot, isUnc: true))
                 {
                     continue;
                 }
@@ -392,7 +394,7 @@ public static class SecurityPathValidator
         return true;
     }
 
-    private static bool HasReservedWindowsDeviceSegment(ReadOnlySpan<char> trimmedPath, bool isUnc)
+    private static bool HasUnsafePathSegment(ReadOnlySpan<char> trimmedPath, bool isUnc)
     {
         ReadOnlySpan<char> remaining = trimmedPath;
         if (isUnc)
@@ -416,8 +418,11 @@ public static class SecurityPathValidator
         {
             int sep = remaining.IndexOfAny('\\', '/');
             ReadOnlySpan<char> segment = sep >= 0 ? remaining[..sep] : remaining;
-            if (!segment.IsEmpty && IsReservedWindowsDeviceName(segment))
+            if (!segment.IsEmpty &&
+                (segment.ContainsAny(ForbiddenPathSegmentChars) || IsReservedWindowsDeviceName(segment)))
+            {
                 return true;
+            }
 
             if (sep < 0)
                 break;
@@ -466,6 +471,12 @@ public static class SecurityPathValidator
 
         if (IsUncLikePath(trimmedCandidate) &&
             (!HasUncShareSegment(trimmedCandidate) || !IsValidUncHostSyntax(ExtractUncServerName(trimmedCandidate))))
+        {
+            return false;
+        }
+
+        if (HasUnsafePathSegment(trimmedRoot, IsUncLikePath(trimmedRoot)) ||
+            HasUnsafePathSegment(trimmedCandidate, IsUncLikePath(trimmedCandidate)))
         {
             return false;
         }

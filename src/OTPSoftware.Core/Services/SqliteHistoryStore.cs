@@ -589,6 +589,8 @@ public sealed class SqliteHistoryStore : IHistoryStore
 
     public long DatabaseGeneration => Volatile.Read(ref _dbGeneration);
 
+    public string? DatabasePath => _databasePath;
+
     public async Task FlushAsync(CancellationToken ct = default)
     {
         ThrowIfDisposed();
@@ -1183,8 +1185,9 @@ public sealed class SqliteHistoryStore : IHistoryStore
                 UNIQUE(source, timestamp_ticks, panel_name, pmnt)
             );
 
-            CREATE INDEX IF NOT EXISTS idx_units_ts_source
-                ON units (timestamp_ticks, source);
+            DROP INDEX IF EXISTS idx_units_ts_source;
+            CREATE INDEX IF NOT EXISTS idx_units_ts_id_source
+                ON units (timestamp_ticks, id, source COLLATE NOCASE);
 
             CREATE TABLE IF NOT EXISTS unload_runs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1211,11 +1214,10 @@ public sealed class SqliteHistoryStore : IHistoryStore
                 UNIQUE(machine, panel_name, timestamp_ticks)
             );
 
-            CREATE INDEX IF NOT EXISTS idx_unload_ts_machine
-                ON unload_runs (timestamp_ticks, machine);
-
-            CREATE INDEX IF NOT EXISTS idx_unload_machine_panel
-                ON unload_runs (machine COLLATE NOCASE, panel_name COLLATE NOCASE, timestamp_ticks DESC);
+            DROP INDEX IF EXISTS idx_unload_ts_machine;
+            DROP INDEX IF EXISTS idx_unload_machine_panel;
+            CREATE INDEX IF NOT EXISTS idx_unload_ts_id_machine
+                ON unload_runs (timestamp_ticks, id, machine COLLATE NOCASE);
 
             CREATE INDEX IF NOT EXISTS idx_unload_panel_ts
                 ON unload_runs (panel_name COLLATE NOCASE, timestamp_ticks DESC, id DESC);

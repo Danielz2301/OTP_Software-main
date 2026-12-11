@@ -6,6 +6,7 @@ using OTPSoftware.App.Interfaces;
 using OTPSoftware.App.Services;
 using OTPSoftware.App.ViewModels;
 using OTPSoftware.Core.Display;
+using OTPSoftware.Core.Interfaces;
 using OTPSoftware.Core.Models;
 using OTPSoftware.Core.Services;
 using Xunit;
@@ -190,7 +191,7 @@ public sealed class KpiAndHourlyTrendP1Tests : IDisposable
         Assert.Equal("90.00%", vm.FpyRateText);
         Assert.Equal("10", vm.XylvCountText);
         Assert.Equal("100.0%", vm.XylvShareText);
-        Assert.Equal("Target: 100 / 15,000 (0.7%)", vm.ShiftTargetText);
+        Assert.Equal("Target: 100 / 3,500 (2.9%)", vm.ShiftTargetText);
         Assert.Equal("Critical", vm.KpiAlertLevel);
     }
 
@@ -494,5 +495,236 @@ public sealed class KpiAndHourlyTrendP1Tests : IDisposable
             string mesLogPath,
             BackgroundMonitorService? backgroundMonitor = null,
             IReadOnlyList<CameraImageConfig>? cameraConfigs = null) { }
+    }
+
+    [Fact]
+    public void StatisticsService_CrossMachineTimestampInterleaving_DoesNotTriggerFullDatasetSort()
+    {
+        var service = new StatisticsService();
+        DateTime baseTime = new(2026, 12, 1, 10, 0, 0);
+
+        // Interleaved timestamps across M1 and M2 (globally non-monotonic, but each fixture is chronological).
+        IReadOnlyList<UnitRecord> units =
+        [
+            CreateUnit(0, "M1", "PMNT-1A", "P1", baseTime.AddSeconds(10), ["XYLV"]),
+            CreateUnit(1, "M2", "PMNT-1A", "P2", baseTime.AddSeconds(2), ["XYLV"]),
+            CreateUnit(2, "M1", "PMNT-1A", "P3", baseTime.AddSeconds(12), ["XYLV"]),
+            CreateUnit(3, "M2", "PMNT-1A", "P4", baseTime.AddSeconds(4), ["XYLV"]),
+            CreateUnit(4, "M1", "PMNT-1A", "P5", baseTime.AddSeconds(14), ["XYLV"]),
+            CreateUnit(5, "M2", "PMNT-1A", "P6", baseTime.AddSeconds(6), ["XYLV"])
+        ];
+
+        var stats = service.ComputeUnitStatistics(
+            units,
+            UnitStatusFilter.All,
+            consecutiveNgThreshold: 3,
+            displayFilter: null,
+            streakSourceUnits: null,
+            out int resortedUnitsCount);
+
+        Assert.Equal(0, resortedUnitsCount);
+        Assert.Equal(2, stats.AlarmPmnts.Count);
+    }
+
+    [Fact]
+    public async Task MainViewModel_SearchPanelWithOver2000AllUnits_OffloadsMetricsToThreadPool()
+    {
+        await WpfStaTestHelper.RunAsync(async () =>
+        {
+            var innerStats = new StatisticsService();
+            var spyStats = new ThreadRecordingStatisticsService(innerStats, WpfStaTestHelper.Dispatcher);
+            using var vm = new MainViewModel(
+                appRootDir: CreateTempDir(),
+                statisticsService: spyStats,
+                dialogService: new StubDialogService(),
+                localizationService: new LocalizationService("en"),
+                enableHistoryPersistence: false);
+            vm.PersistUserStateOnClose = false;
+            vm.UiDispatcherOverride = WpfStaTestHelper.Dispatcher;
+
+            DateTime baseTime = new(2026, 12, 1, 10, 0, 0);
+            var units = new List<UnitRecord>(2500);
+            for (int i = 0; i < 2497; i++)
+            {
+                units.Add(CreateUnit(i, "M1", i % 2 == 0 ? "PMNT-1B" : "PMNT-1A", $"OK_{i:D4}", baseTime.AddSeconds(i)));
+            }
+            units.Add(CreateUnit(2497, "M1", "PMNT-1A", "TARGET_NG_1", baseTime.AddSeconds(2497), ["XYLV"]));
+            units.Add(CreateUnit(2498, "M1", "PMNT-1A", "TARGET_NG_2", baseTime.AddSeconds(2498), ["XYLV"]));
+            units.Add(CreateUnit(2499, "M1", "PMNT-1A", "TARGET_NG_3", baseTime.AddSeconds(2499), ["XYLV"]));
+
+            vm.DisplayState.AllUnits.AddRange(units);
+            spyStats.Reset();
+
+            vm.SearchPanel = "TARGET_NG";
+            vm.ApplyFilter();
+            await vm.ActiveFilterTask;
+
+            // Give any offloaded metrics task time to finish and dispatch back.
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (spyStats.CallCount == 0 && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(15);
+            }
+            await Task.Delay(50);
+
+            Assert.True(spyStats.CallCount >= 1);
+            Assert.False(spyStats.LastCalledOnUiThread, "SearchPanel metrics computation should offload off the UI STA thread.");
+        });
+    }
+
+    [Fact]
+    public async Task ApplyFilter_IncrementalNoChange_DoesNotCancelInFlightMetricsComputation()
+    {
+        await WpfStaTestHelper.RunAsync(async () =>
+        {
+            var innerStats = new StatisticsService();
+            var secondCallEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseSecondCall = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var metricsApplied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var gatedStats = new ThreadRecordingStatisticsService(
+                innerStats,
+                WpfStaTestHelper.Dispatcher,
+                onGetUnitStatistics: callIdx =>
+                {
+                    if (callIdx == 2)
+                    {
+                        secondCallEntered.TrySetResult();
+                        releaseSecondCall.Task.Wait(TimeSpan.FromSeconds(5));
+                    }
+                });
+
+            using var vm = new MainViewModel(
+                appRootDir: CreateTempDir(),
+                statisticsService: gatedStats,
+                dialogService: new StubDialogService(),
+                localizationService: new LocalizationService("en"),
+                enableHistoryPersistence: false);
+            vm.PersistUserStateOnClose = false;
+            vm.UiDispatcherOverride = WpfStaTestHelper.Dispatcher;
+
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MainViewModel.TotalItemsText) &&
+                    vm.TotalItemsText == "2,500")
+                {
+                    metricsApplied.TrySetResult();
+                }
+            };
+
+            DateTime baseTime = DateTime.Today.AddHours(9);
+            var units = new List<UnitRecord>(6000);
+            for (int i = 0; i < 2500; i++)
+            {
+                units.Add(CreateUnit(i, "M1", "PMNT-1A", $"A_{i:D4}", baseTime.AddSeconds(i)));
+            }
+            for (int i = 2500; i < 6000; i++)
+            {
+                units.Add(CreateUnit(i, "M1", "PMNT-1B", $"B_{i:D4}", baseTime.AddSeconds(i)));
+            }
+
+            vm.DisplayState.AllUnits.AddRange(units);
+            gatedStats.Reset();
+            vm.ApplyFilter();
+            await vm.ActiveFilterTask;
+            Assert.Equal(6000, vm.DisplayState.ScopeUnits.Count);
+            var baselineDeadline = DateTime.UtcNow.AddSeconds(5);
+            while (vm.TotalItemsText != "6,000" && DateTime.UtcNow < baselineDeadline)
+            {
+                await Task.Delay(10);
+            }
+            Assert.True(gatedStats.CallCount >= 1, $"Expected CallCount >= 1, actual: {gatedStats.CallCount}, ScopeUnits: {vm.DisplayState.ScopeUnits.Count}, TotalItemsText: {vm.TotalItemsText}");
+            Assert.Equal("6,000", vm.TotalItemsText);
+
+            // Call #1 populated 6,000; now switch to SearchPanel = "A_" (2,500 items > 2,000 -> async metrics call #2).
+            vm.SearchPanel = "A_";
+            vm.ApplyFilter();
+            await vm.ActiveFilterTask;
+            await secondCallEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            // Simulate incremental poll adding 1 unit outside SearchPanel ("A_") BaseScope while call #2 is still in flight.
+            vm.DisplayState.AllUnits.Add(CreateUnit(6000, "M1", "PMNT-1B", "Z_OUT_OF_SCOPE", baseTime.AddSeconds(6000)));
+            vm.ApplyFilter();
+            await vm.ActiveFilterTask;
+
+            releaseSecondCall.TrySetResult();
+
+            await metricsApplied.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.Equal("2,500", vm.TotalItemsText);
+        });
+    }
+
+    private sealed class ThreadRecordingStatisticsService(
+        IStatisticsService inner,
+        System.Windows.Threading.Dispatcher uiDispatcher,
+        Action<int>? onGetUnitStatistics = null) : IStatisticsService
+    {
+        public int CallCount { get; private set; }
+        public bool LastCalledOnUiThread { get; private set; }
+
+        public void Reset()
+        {
+            CallCount = 0;
+            LastCalledOnUiThread = false;
+        }
+
+        public UnitStatisticsResult GetUnitStatistics(
+            IReadOnlyList<UnitRecord> units,
+            UnitStatusFilter filterStatus = UnitStatusFilter.All,
+            int consecutiveNgThreshold = 3) =>
+            GetUnitStatistics(units, filterStatus, consecutiveNgThreshold, null, null);
+
+        public UnitStatisticsResult GetUnitStatistics(
+            IReadOnlyList<UnitRecord> units,
+            UnitStatusFilter filterStatus,
+            int consecutiveNgThreshold,
+            UnitFilterSpec? displayFilter) =>
+            GetUnitStatistics(units, filterStatus, consecutiveNgThreshold, displayFilter, null);
+
+        public UnitStatisticsResult GetUnitStatistics(
+            IReadOnlyList<UnitRecord> units,
+            UnitStatusFilter filterStatus,
+            int consecutiveNgThreshold,
+            UnitFilterSpec? displayFilter,
+            IReadOnlyList<UnitRecord>? streakSourceUnits)
+        {
+            int count = ++CallCount;
+            LastCalledOnUiThread = uiDispatcher.CheckAccess();
+            onGetUnitStatistics?.Invoke(count);
+            return inner.GetUnitStatistics(units, filterStatus, consecutiveNgThreshold, displayFilter, streakSourceUnits);
+        }
+
+        public ErrorChartData GetErrorChartData(IReadOnlyList<UnitRecord> units, PmntGroupFilter groupFilter = PmntGroupFilter.All, DefectFilterType defectFilter = DefectFilterType.All) =>
+            inner.GetErrorChartData(units, groupFilter, defectFilter);
+
+        public ParetoChartData GetParetoChartData(IReadOnlyList<UnitRecord> units, PmntGroupFilter groupFilter = PmntGroupFilter.All, DefectFilterType defectFilter = DefectFilterType.All, int topN = 10) =>
+            inner.GetParetoChartData(units, groupFilter, defectFilter, topN);
+
+        public HourlyTrendData GetHourlyTrendData(IReadOnlyList<UnitRecord> units, int dayShiftStartHour, int nightShiftStartHour) =>
+            inner.GetHourlyTrendData(units, dayShiftStartHour, nightShiftStartHour);
+
+        public HourlyTrendData GetHourlyTrendData(IReadOnlyList<UnitRecord> units, int dayShiftStartHour, int dayShiftStartMinute, int nightShiftStartHour, int nightShiftStartMinute, PmntGroupFilter groupFilter) =>
+            inner.GetHourlyTrendData(units, dayShiftStartHour, dayShiftStartMinute, nightShiftStartHour, nightShiftStartMinute, groupFilter);
+
+        public SpcMetrics ComputeSpcMetrics(ReadOnlySpan<double> values, double? lsl = null, double? usl = null, bool useSampleStdDev = true) =>
+            inner.ComputeSpcMetrics(values, lsl, usl, useSampleStdDev);
+
+        public double[] ExtractMesParameterValues(IReadOnlyList<MesPanelDetailRecord> mesRecords, string parameterName) =>
+            inner.ExtractMesParameterValues(mesRecords, parameterName);
+
+        public double[] ExtractMesParameterValues(IReadOnlyList<string> otpDefectValues, string parameterName) =>
+            inner.ExtractMesParameterValues(otpDefectValues, parameterName);
+
+        public SpcHistogramData GetSpcHistogramData(ReadOnlySpan<double> values, string parameterName = "White_Lv", double? lsl = null, double? usl = null, int binCount = 0) =>
+            inner.GetSpcHistogramData(values, parameterName, lsl, usl, binCount);
+
+        public SpcHistogramData GetSpcHistogramData(IReadOnlyList<double> values, string parameterName = "White_Lv", double? lsl = null, double? usl = null, int binCount = 0) =>
+            inner.GetSpcHistogramData(values, parameterName, lsl, usl, binCount);
+
+        public SpcHistogramData GetSpcHistogramData(IReadOnlyList<MesPanelDetailRecord> mesRecords, string parameterName = "White_Lv", double? lsl = null, double? usl = null, int binCount = 0) =>
+            inner.GetSpcHistogramData(mesRecords, parameterName, lsl, usl, binCount);
+
+        public SpcHistogramData GetSpcHistogramData(IReadOnlyList<UnitRecord> units, string parameterName = "White_Lv", IReadOnlyList<MesPanelDetailRecord>? mesRecords = null, double? lsl = null, double? usl = null, int binCount = 0) =>
+            inner.GetSpcHistogramData(units, parameterName, mesRecords, lsl, usl, binCount);
     }
 }

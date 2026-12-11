@@ -605,10 +605,11 @@ public sealed class ShiftHeatmapViewModel : ViewModelBase, IDisposable
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var dedupedItems = _heatmapBuilder.DeduplicatePanels(items);
         AoiSpatialHeatmapResult? result = null;
         if (includeFullBuild)
         {
-            result = _heatmapBuilder.Build(items, filter);
+            result = _heatmapBuilder.BuildDeduped(dedupedItems, filter);
             cancellationToken.ThrowIfCancellationRequested();
             BeforePass2InRebuildForTest?.Invoke();
             cancellationToken.ThrowIfCancellationRequested();
@@ -620,8 +621,8 @@ public sealed class ShiftHeatmapViewModel : ViewModelBase, IDisposable
         if (hasSpatialFilter)
         {
             AoiHeatmapPanelMatchResult spatialMatch = activeCell is { } cellCoord
-                ? _heatmapBuilder.FilterPanelsByCellWithTotal(items, filter, cellCoord.Col, cellCoord.Row, effectiveColumns, effectiveRows)
-                : _heatmapBuilder.FilterPanelsByRegionWithTotal(items, filter, activeRegion!.Value, columns: effectiveColumns, rows: effectiveRows);
+                ? _heatmapBuilder.FilterPanelsByCellWithTotalDeduped(dedupedItems, filter, cellCoord.Col, cellCoord.Row, effectiveColumns, effectiveRows)
+                : _heatmapBuilder.FilterPanelsByRegionWithTotalDeduped(dedupedItems, filter, activeRegion!.Value, columns: effectiveColumns, rows: effectiveRows);
 
             if (spatialMatch.Hits.Count > 0)
             {
@@ -648,7 +649,7 @@ public sealed class ShiftHeatmapViewModel : ViewModelBase, IDisposable
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var fallbackTop = _heatmapBuilder.GetTopPanelsInFilterWithTotal(items, filter, columns: effectiveColumns, rows: effectiveRows);
+            var fallbackTop = _heatmapBuilder.GetTopPanelsInFilterWithTotalDeduped(dedupedItems, filter, columns: effectiveColumns, rows: effectiveRows);
             return new HeatmapBuildPayload(
                 Result: result,
                 Hits: fallbackTop.Hits,
@@ -659,7 +660,7 @@ public sealed class ShiftHeatmapViewModel : ViewModelBase, IDisposable
                 PreserveSelection: preserveSelection);
         }
 
-        var topMatch = _heatmapBuilder.GetTopPanelsInFilterWithTotal(items, filter, columns: effectiveColumns, rows: effectiveRows);
+        var topMatch = _heatmapBuilder.GetTopPanelsInFilterWithTotalDeduped(dedupedItems, filter, columns: effectiveColumns, rows: effectiveRows);
         return new HeatmapBuildPayload(
             Result: result,
             Hits: topMatch.Hits,

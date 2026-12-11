@@ -92,6 +92,37 @@ public sealed class SecurityAndCameraPathP1Tests : IDisposable
     }
 
     [Fact]
+    public void SecurityPathValidator_RejectsNtfsAlternateDataStreamsAndWildcards()
+    {
+        string[] rejected =
+        [
+            @"C:\Logs\OTP_1.log:hidden",
+            @"C:\Logs\OTP_1.log::$DATA",
+            @"\\192.168.3.206\c\GoArms\logs\OTP_1.log:ads",
+            @"C:\Logs\sub\..:ads",
+            @"C:\Logs\file*.log",
+            @"C:\Logs\file?.log",
+            @"C:\Logs\bad<pipe>|name"
+        ];
+
+        foreach (string path in rejected)
+        {
+            Assert.False(
+                SecurityPathValidator.IsTrustedFactoryPath(path),
+                $"Expected ADS/wildcard path to be rejected by IsTrustedFactoryPath: '{path}'");
+            Assert.False(
+                SecurityPathValidator.IsTrustedLogPath(path),
+                $"Expected ADS/wildcard path to be rejected by IsTrustedLogPath: '{path}'");
+            Assert.False(
+                SecurityPathValidator.IsPathWithinOrEqualRoot(@"C:\Logs", path),
+                $"Expected ADS/wildcard path to be rejected by IsPathWithinOrEqualRoot: '{path}'");
+            Assert.False(
+                SecurityPathValidator.IsPathWithinOrEqualRoot(@"\\192.168.3.206\c\GoArms\logs", path),
+                $"Expected ADS/wildcard UNC path to be rejected by IsPathWithinOrEqualRoot: '{path}'");
+        }
+    }
+
+    [Fact]
     public async Task FindPanelImageFolderAsync_RejectsUntrustedRootBeforeSmbProbe()
     {
         var service = new CameraImageService();

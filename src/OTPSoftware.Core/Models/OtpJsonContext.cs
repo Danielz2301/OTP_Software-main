@@ -1,6 +1,7 @@
 namespace OTPSoftware.Core.Models;
 
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 /// <summary>
@@ -10,6 +11,8 @@ using System.Text.Json.Serialization;
 [JsonSourceGenerationOptions(
     PropertyNameCaseInsensitive = true,
     WriteIndented = true,
+    AllowTrailingCommas = true,
+    ReadCommentHandling = JsonCommentHandling.Skip,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(UserState))]
 [JsonSerializable(typeof(UserMachineState))]

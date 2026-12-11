@@ -1,0 +1,268 @@
+<Window x:Class="OTPSoftware.App.Views.SystemHealthWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:OTPSoftware.App.ViewModels"
+        mc:Ignorable="d"
+        Title="{DynamicResource SysHealth_WindowTitle}"
+        Height="720" Width="1160" MinHeight="540" MinWidth="860"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType"
+        Background="{StaticResource BgPrimaryBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI"
+        FontSize="13"
+        WindowStartupLocation="CenterOwner"
+        d:DataContext="{d:DesignInstance vm:SystemHealthViewModel}">
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="180"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Row 0: Header -->
+        <Border Grid.Row="0"
+                Background="{StaticResource SurfaceCardBrush}"
+                BorderBrush="{StaticResource BorderHairlineBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14,10"
+                Margin="0,0,0,8">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <Path Data="{StaticResource IconHealthGeometry}"
+                          Style="{StaticResource VectorIconPathStyle}"
+                          Width="18" Height="18"
+                          Fill="{StaticResource AccentCyanBrush}"
+                          Margin="0,0,8,0"/>
+                    <TextBlock Text="{DynamicResource SysHealth_WindowTitle}"
+                               FontSize="15"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Text="{Binding CapturedAtText}"
+                           DockPanel.Dock="Right"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
+                           Style="{StaticResource TabularTextStyle}"
+                           FontSize="12"
+                           Foreground="{StaticResource TextSecondaryBrush}"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Row 1: 4 Summary KPI Cards -->
+        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,8">
+            <Border Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource SysHealth_CardMemory}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <TextBlock Text="{Binding WorkingSetText}" Style="{StaticResource TabularTextStyle}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,4,0,2"/>
+                    <TextBlock Text="{Binding MemorySubText}" ToolTip="{Binding MemorySubText}" TextTrimming="CharacterEllipsis" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource SysHealth_CardStorage}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <TextBlock Text="{Binding StorageTotalText}" Style="{StaticResource TabularTextStyle}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,4,0,2"/>
+                    <TextBlock Text="{Binding StorageSubText}" ToolTip="{Binding StorageSubText}" TextTrimming="CharacterEllipsis" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource SysHealth_CardIo}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <TextBlock Text="{Binding IoHealthRatioText}" Style="{StaticResource TabularTextStyle}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource PassTextBrush}" Margin="0,4,0,2"/>
+                    <TextBlock Text="{Binding IoHealthSubText}" ToolTip="{Binding IoHealthSubText}" TextTrimming="CharacterEllipsis" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="12,10">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource SysHealth_CardBreakers}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <TextBlock Text="{Binding BreakerSummaryText}" Style="{StaticResource TabularTextStyle}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource WarningTextBrush}" Margin="0,4,0,2"/>
+                    <TextBlock Text="{Binding BreakerSubText}" ToolTip="{Binding BreakerSubText}" TextTrimming="CharacterEllipsis" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Row 2: Machine SMB I/O + Host Circuit Breakers -->
+        <Grid Grid.Row="2" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.8*"/>
+                <ColumnDefinition Width="1.0*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0"
+                    Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,8,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="{DynamicResource SysHealth_SectionMachines}" FontSize="13" FontWeight="Bold" Margin="0,0,0,6"/>
+                    <DataGrid Grid.Row="1"
+                              ItemsSource="{Binding MachineStreams}"
+                              IsReadOnly="True"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              CanUserSortColumns="False"
+                              HeadersVisibility="Column"
+                              RowHeight="30">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Binding="{Binding Machine}" Width="96">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColMachine}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding StreamKind}" Width="66">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColStream}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTemplateColumn Width="98">
+                                <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColStatus}"/></DataGridTemplateColumn.Header>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StatusText}"
+                                                   FontWeight="Bold"
+                                                   Foreground="{Binding StatusColor, Converter={StaticResource HexToFrozenBrushConverter}}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Binding="{Binding LastLatencyText}" Width="64" ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColLastMs}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding AvgLatencyText}" Width="64" ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColAvgMs}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding MaxLatencyText}" Width="64" ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColMaxMs}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding PollCount}" Width="56" ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColPolls}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding TimeoutCount}" Width="66" ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColTimeouts}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding UnreachableCount}" Width="68" ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColUnreach}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding LastActivityText}" Width="72" ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColLastActivity}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding LastError}" Width="*">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColLastError}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1"
+                    Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="12,10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="{DynamicResource SysHealth_SectionBreakers}" FontSize="13" FontWeight="Bold" Margin="0,0,0,6"/>
+                    <DataGrid Grid.Row="1"
+                              ItemsSource="{Binding HostCircuits}"
+                              IsReadOnly="True"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              CanUserSortColumns="False"
+                              HeadersVisibility="Column"
+                              RowHeight="30">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Binding="{Binding HostName}" Width="*">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColHost}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTemplateColumn Width="78">
+                                <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColBreakerState}"/></DataGridTemplateColumn.Header>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StateText}"
+                                                   FontWeight="Bold"
+                                                   Foreground="{Binding StateColor, Converter={StaticResource HexToFrozenBrushConverter}}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Binding="{Binding RemainingCooldownText}" Width="74" ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColCooldown}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding LastSuccessText}" Width="134" ElementStyle="{StaticResource TabularDataGridTextStyle}">
+                                <DataGridTextColumn.Header><TextBlock Text="{DynamicResource SysHealth_ColLastProbeOk}"/></DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Row 3: Recent gui-error.log Tail -->
+        <Border Grid.Row="3"
+                Background="{StaticResource SurfaceCardBrush}"
+                BorderBrush="{StaticResource BorderHairlineBrush}"
+                BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="{DynamicResource SysHealth_SectionLogs}" FontSize="13" FontWeight="Bold" Margin="0,0,0,6"/>
+                <TextBox Grid.Row="1"
+                         Text="{Binding RecentLogText, Mode=OneWay}"
+                         IsReadOnly="True"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto"
+                         Background="{StaticResource SurfaceInputBrush}"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         BorderBrush="{StaticResource BorderHairlineBrush}"
+                         FontFamily="Consolas, Courier New"
+                         FontSize="11.5"
+                         Padding="8,6"/>
+            </Grid>
+        </Border>
+
+        <!-- Row 4: Footer Actions -->
+        <DockPanel Grid.Row="4">
+            <TextBlock DockPanel.Dock="Left"
+                       Text="{Binding StatusMessageText}"
+                       VerticalAlignment="Center"
+                       Foreground="{StaticResource PassTextBrush}"
+                       FontWeight="SemiBold"/>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                <Button Style="{StaticResource SecondaryButtonStyle}"
+                        MinHeight="34" Padding="12,4" Margin="0,0,8,0"
+                        Content="{DynamicResource SysHealth_BtnRefresh}"
+                        Command="{Binding RefreshCommand}"/>
+                <Button Style="{StaticResource SecondaryButtonStyle}"
+                        MinHeight="34" Padding="12,4" Margin="0,0,8,0"
+                        Content="{DynamicResource SysHealth_BtnCopyDiag}"
+                        Command="{Binding CopyDiagnosticsCommand}"/>
+                <Button Style="{StaticResource SecondaryButtonStyle}"
+                        MinHeight="34" Padding="12,4" Margin="0,0,8,0"
+                        Content="{DynamicResource SysHealth_BtnOpenLogs}"
+                        Command="{Binding OpenLogsFolderCommand}"/>
+                <Button Style="{StaticResource GhostButtonStyle}"
+                        MinHeight="34" Padding="14,4"
+                        Content="{DynamicResource SysHealth_BtnClose}"
+                        Command="{Binding CloseCommand}"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

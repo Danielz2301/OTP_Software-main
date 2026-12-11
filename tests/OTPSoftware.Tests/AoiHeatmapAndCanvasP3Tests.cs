@@ -857,4 +857,48 @@ public sealed class AoiHeatmapAndCanvasP3Tests : IDisposable
             return allowFinish.Task;
         }
     }
+
+    [Fact]
+    public void AoiSpatialHeatmapBuilder_SingleDefectFilterPanels_AvoidsPerPanelDictionaryAndUnusedHitAllocations()
+    {
+        var dict = new AoiDefectDictionaryService();
+        var builder = new AoiSpatialHeatmapBuilder(dict);
+        var baseTs = new DateTime(2026, 12, 1, 10, 0, 0);
+
+        var panels = new List<AoiHeatmapPanelSnapshot>(2000);
+        for (int i = 0; i < 2000; i++)
+        {
+            var pt = new AoiDefectPoint
+            {
+                NormX = (i % 32 + 0.5f) / 32f,
+                NormY = ((i / 32) % 18 + 0.5f) / 18f,
+                DefectCode = "MDBRP",
+                CameraName = "Cam1",
+                PicName = "B0"
+            };
+            panels.Add(new AoiHeatmapPanelSnapshot(
+                new DisplayRowViewModel { PanelName = $"P_{i:D4}", Source = "M1" },
+                Source: "M1",
+                PanelName: $"P_{i:D4}",
+                Timestamp: baseTs.AddSeconds(i),
+                AoiWorkStation: "AOI-1",
+                AoiDefectCode: "MDBRP",
+                AoiAbnormalKind: AoiAbnormalKind.None,
+                HasAoiOrUnloadData: true,
+                AoiDefects: [pt]));
+        }
+
+        // Warm up JIT once before measuring allocations.
+        _ = builder.GetTopPanelsInFilterWithTotal(panels, new AoiHeatmapFilterSpec(), maxCount: 200);
+
+        long beforeBytes = GC.GetAllocatedBytesForCurrentThread();
+        var res = builder.GetTopPanelsInFilterWithTotal(panels, new AoiHeatmapFilterSpec(), maxCount: 200);
+        long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - beforeBytes;
+
+        Assert.Equal(200, res.Hits.Count);
+        Assert.Equal(2000, res.TotalMatchedPanels);
+        // Before fix: 4,000 Dictionaries + 2,000 AoiHeatmapPanelHit objects allocate > 1.3 MB.
+        // After fix: inline single-key tracking + top-200 hit materialization allocate < 550 KB.
+        Assert.True(allocatedBytes < 550_000, $"Expected < 550,000 allocated bytes, actual: {allocatedBytes:N0}");
+    }
 }

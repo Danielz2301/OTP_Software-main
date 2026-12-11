@@ -215,4 +215,28 @@ public sealed class MesEvaluationAndOpticalParseP1Tests
         Assert.Equal("OK", rows[2].StatusText);
         Assert.Equal(MesEvaluationStatus.Ok, rows[2].EvaluationStatus);
     }
+
+    [Fact]
+    public void EvaluateParameter_RangeRulesWithEmptyOrPlaceholderValues_ReturnNeutralNaUnlessExplicitOkOrGroupNg()
+    {
+        var sut = new MesDetailService();
+
+        foreach (string param in new[] { "White_Lv", "White_x", "CCT", "Flk" })
+        {
+            foreach (string rawVal in new[] { "", " ", "-", "N/A", "n/a", "invalid_num" })
+            {
+                MesParameterEvaluation neutral = sut.EvaluateParameter(param, rawVal, groupIsNg: false);
+                Assert.Equal("N/A", neutral.StatusText);
+                Assert.Equal(MesEvaluationStatus.Neutral, neutral.EvaluationStatus);
+
+                MesParameterEvaluation ngFromGroup = sut.EvaluateParameter(param, rawVal, groupIsNg: true);
+                Assert.Equal("NG", ngFromGroup.StatusText);
+                Assert.Equal(MesEvaluationStatus.Ng, ngFromGroup.EvaluationStatus);
+            }
+
+            MesParameterEvaluation explicitOk = sut.EvaluateParameter(param, "OK", groupIsNg: false);
+            Assert.Equal("OK", explicitOk.StatusText);
+            Assert.Equal(MesEvaluationStatus.Ok, explicitOk.EvaluationStatus);
+        }
+    }
 }

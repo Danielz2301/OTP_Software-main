@@ -895,7 +895,8 @@ public sealed partial class MainViewModel
 
         if (canRunSync)
         {
-            CancelPendingFilterRebuild();
+            // Preserve in-flight metrics when incremental sync produces no scope changes.
+            CancelPendingFilterRebuild(cancelMetrics: false);
             bool changed = UpdateDisplayStateAndIndex(spec);
             CommitFilterProjection(spec, hasTimeWarning, changed);
             _activeFilterTask = Task.CompletedTask;
@@ -1122,10 +1123,13 @@ public sealed partial class MainViewModel
         return changed;
     }
 
-    private void CancelPendingFilterRebuild()
+    private void CancelPendingFilterRebuild(bool cancelMetrics = true)
     {
         Interlocked.Increment(ref _filterGeneration);
-        Interlocked.Increment(ref _metricsGeneration);
+        if (cancelMetrics)
+        {
+            Interlocked.Increment(ref _metricsGeneration);
+        }
         Volatile.Write(ref _isFilterRebuildInFlight, 0);
         _inFlightFilterSpec = null;
         _pendingSameSpecResync = false;
@@ -1163,6 +1167,11 @@ public sealed partial class MainViewModel
             }
 
             UpdateMetrics(DisplayState.ScopeUnits);
+        }
+
+        if (_lastShiftForecast is null || DisplayState.AllUnits.Count != _lastForecastAllUnitsCount)
+        {
+            RefreshShiftForecast();
         }
 
         if (IsSpcHistogramViewActive())
@@ -1227,15 +1236,10 @@ public sealed partial class MainViewModel
         };
     }
 
-    private IReadOnlyList<UnitRecord>? BuildStreakSourceUnitsIfNeeded()
+    private UnitFilterSpec BuildStreakFilterSpec()
     {
-        if (string.IsNullOrWhiteSpace(SearchPanel))
-        {
-            return null;
-        }
-
         var (scopeSpec, _) = BuildFilterSpec(rollActivePreset: false);
-        var streakSpec = scopeSpec with
+        return scopeSpec with
         {
             PanelPattern = string.Empty,
             Status = UnitStatusFilter.All,
@@ -1243,18 +1247,64 @@ public sealed partial class MainViewModel
             DefectType = DefectFilterType.All,
             ApiDefectCodePattern = string.Empty
         };
+    }
 
-        string expectedSrc = UnitFilterService.ResolveExpectedSourceCore(
-            streakSpec.SourceName,
-            _settings.Machines,
-            _settings.MachinesByName);
-        var filterService = new UnitFilterService(_settings.Machines);
-        var allUnits = DisplayState.AllUnits;
-        var filtered = new List<UnitRecord>(allUnits.Count);
+    private sealed class SourcePmntPairComparer : IEqualityComparer<(string Source, string Pmnt)>
+    {
+        public static readonly SourcePmntPairComparer Instance = new();
+
+        public bool Equals((string Source, string Pmnt) x, (string Source, string Pmnt) y) =>
+            StringComparer.OrdinalIgnoreCase.Equals(x.Source, y.Source) &&
+            StringComparer.OrdinalIgnoreCase.Equals(x.Pmnt, y.Pmnt);
+
+        public int GetHashCode((string Source, string Pmnt) obj) =>
+            HashCode.Combine(
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Source),
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Pmnt));
+    }
+
+    private static HashSet<(string Source, string Pmnt)> CollectNgSourcePmntKeys(IReadOnlyList<UnitRecord> units)
+    {
+        var keys = new HashSet<(string Source, string Pmnt)>(SourcePmntPairComparer.Instance);
+        for (int i = 0; i < units.Count; i++)
+        {
+            var unit = units[i];
+            if (unit is null || !unit.IsNg || string.IsNullOrWhiteSpace(unit.Pmnt))
+            {
+                continue;
+            }
+
+            keys.Add((unit.Source?.Trim() ?? string.Empty, unit.Pmnt.Trim()));
+        }
+
+        return keys;
+    }
+
+    private static IReadOnlyList<UnitRecord> BuildStreakSourceUnits(
+        IReadOnlyList<UnitRecord> allUnits,
+        UnitFilterSpec streakSpec,
+        string expectedSrc,
+        IReadOnlyList<MachineConfig> machines,
+        HashSet<(string Source, string Pmnt)> ngKeys)
+    {
+        var filterService = new UnitFilterService(machines);
+        var filtered = new List<UnitRecord>();
         for (int i = 0; i < allUnits.Count; i++)
         {
             var unit = allUnits[i];
-            if (unit is not null && filterService.IsUnitInScope(unit, streakSpec, expectedSrc))
+            if (unit is null || string.IsNullOrWhiteSpace(unit.Pmnt))
+            {
+                continue;
+            }
+
+            string src = unit.Source?.Trim() ?? string.Empty;
+            string pmnt = unit.Pmnt.Trim();
+            if (!ngKeys.Contains((src, pmnt)))
+            {
+                continue;
+            }
+
+            if (filterService.IsUnitInScope(unit, streakSpec, expectedSrc))
             {
                 filtered.Add(unit);
             }
@@ -1267,15 +1317,45 @@ public sealed partial class MainViewModel
     {
         var displaySpec = BuildDisplayFilterSpec();
         var filterStatus = displaySpec.Status;
-        IReadOnlyList<UnitRecord>? streakSourceUnits = BuildStreakSourceUnitsIfNeeded();
+        bool hasSearchPanel = !string.IsNullOrWhiteSpace(SearchPanel);
+
+        // When scopeUnits is small, check up-front if any NG unit even has a PMNT before scanning AllUnits.
+        HashSet<(string Source, string Pmnt)>? precomputedNgKeys = null;
+        bool needStreakSource = hasSearchPanel;
+        if (hasSearchPanel && scopeUnits.Count <= 2000)
+        {
+            precomputedNgKeys = CollectNgSourcePmntKeys(scopeUnits);
+            needStreakSource = precomputedNgKeys.Count > 0;
+        }
 
         int consecThreshold = _tuning.ConsecutiveNgThreshold;
         int generation = Interlocked.Increment(ref _metricsGeneration);
         var dispatcher = ResolveUiDispatcher();
-        bool offloadToThreadPool = dispatcher is not null && scopeUnits.Count > 2000;
+        bool offloadToThreadPool = dispatcher is not null &&
+            (scopeUnits.Count > 2000 || (needStreakSource && DisplayState.AllUnits.Count > 2000));
 
         if (!offloadToThreadPool)
         {
+            IReadOnlyList<UnitRecord>? streakSourceUnits = null;
+            if (needStreakSource)
+            {
+                var ngKeys = precomputedNgKeys ?? CollectNgSourcePmntKeys(scopeUnits);
+                if (ngKeys.Count > 0)
+                {
+                    var streakSpec = BuildStreakFilterSpec();
+                    string expectedSrc = UnitFilterService.ResolveExpectedSourceCore(
+                        streakSpec.SourceName,
+                        _settings.Machines,
+                        _settings.MachinesByName);
+                    streakSourceUnits = BuildStreakSourceUnits(
+                        DisplayState.AllUnits,
+                        streakSpec,
+                        expectedSrc,
+                        _settings.Machines,
+                        ngKeys);
+                }
+            }
+
             var stats = _statisticsService.GetUnitStatistics(
                 scopeUnits,
                 filterStatus,
@@ -1287,12 +1367,32 @@ public sealed partial class MainViewModel
         }
 
         var scopeSnapshot = scopeUnits.ToArray();
+        UnitRecord[]? allUnitsSnapshot = null;
+        UnitFilterSpec streakSpecSnapshot = default!;
+        string expectedSrcSnapshot = string.Empty;
+        MachineConfig[]? machinesSnapshot = null;
+
+        if (needStreakSource)
+        {
+            streakSpecSnapshot = BuildStreakFilterSpec();
+            expectedSrcSnapshot = UnitFilterService.ResolveExpectedSourceCore(
+                streakSpecSnapshot.SourceName,
+                _settings.Machines,
+                _settings.MachinesByName);
+            allUnitsSnapshot = DisplayState.AllUnits.ToArray();
+            machinesSnapshot = _settings.Machines.ToArray();
+        }
+
         _ = ComputeAndApplyMetricsAsync(
             generation,
             scopeSnapshot,
             filterStatus,
             displaySpec,
-            streakSourceUnits,
+            allUnitsSnapshot,
+            streakSpecSnapshot,
+            expectedSrcSnapshot,
+            machinesSnapshot,
+            precomputedNgKeys,
             consecThreshold,
             dispatcher!);
     }
@@ -1302,20 +1402,40 @@ public sealed partial class MainViewModel
         UnitRecord[] scopeSnapshot,
         UnitStatusFilter filterStatus,
         UnitFilterSpec displaySpec,
-        IReadOnlyList<UnitRecord>? streakSourceUnits,
+        UnitRecord[]? allUnitsSnapshot,
+        UnitFilterSpec? streakSpec,
+        string expectedSrc,
+        MachineConfig[]? machinesSnapshot,
+        HashSet<(string Source, string Pmnt)>? precomputedNgKeys,
         int consecThreshold,
         Dispatcher dispatcher)
     {
         try
         {
             var stats = await Task.Run(() =>
-                _statisticsService.GetUnitStatistics(
+            {
+                IReadOnlyList<UnitRecord>? streakSourceUnits = null;
+                if (allUnitsSnapshot is not null && streakSpec is not null && machinesSnapshot is not null)
+                {
+                    var ngKeys = precomputedNgKeys ?? CollectNgSourcePmntKeys(scopeSnapshot);
+                    if (ngKeys.Count > 0)
+                    {
+                        streakSourceUnits = BuildStreakSourceUnits(
+                            allUnitsSnapshot,
+                            streakSpec,
+                            expectedSrc,
+                            machinesSnapshot,
+                            ngKeys);
+                    }
+                }
+
+                return _statisticsService.GetUnitStatistics(
                     scopeSnapshot,
                     filterStatus,
                     consecThreshold,
                     displaySpec,
-                    streakSourceUnits))
-                .ConfigureAwait(false);
+                    streakSourceUnits);
+            }).ConfigureAwait(false);
 
             if (_disposed ||
                 Volatile.Read(ref _metricsGeneration) != generation ||
@@ -1396,6 +1516,10 @@ public sealed partial class MainViewModel
             FpyRateText = $"{FpyRate.ToString("F2", CultureInfo.InvariantCulture)}%";
 
             ApplyLocalizedKpiText(stats);
+            if (_lastShiftForecast is null || DisplayState.AllUnits.Count != _lastForecastAllUnitsCount)
+            {
+                RefreshShiftForecast();
+            }
             _lastComputedStats = stats;
 
             // Tab 2 Chart: only re-render when scope NG count, Hourly/SPC scope total count, display mode, or scope filter changes
@@ -1457,6 +1581,7 @@ public sealed partial class MainViewModel
         if (_lastComputedStats is { } cachedStats)
         {
             ApplyLocalizedKpiText(cachedStats);
+            RefreshLocalizedForecastFromCache();
             return;
         }
 
@@ -1467,11 +1592,11 @@ public sealed partial class MainViewModel
     {
         const double warningNgRatePercent = 2.0;
         const double criticalNgRatePercent = 5.0;
-        const int defaultShiftTargetUnits = 15000;
+        int shiftTargetUnits = ResolveClampedShiftTargetMax();
 
-        double shiftPct = Math.Clamp((stats.TotalScope * 100.0) / defaultShiftTargetUnits, 0.0, 100.0);
+        double shiftPct = Math.Clamp((stats.TotalScope * 100.0) / shiftTargetUnits, 0.0, 100.0);
         ShiftProgressPercent = Math.Round(shiftPct, 1);
-        ShiftTargetText = _localization.Format("Kpi_ShiftTargetFormat", stats.TotalScope, defaultShiftTargetUnits, ShiftProgressPercent);
+        ShiftTargetText = _localization.Format("Kpi_ShiftTargetFormat", stats.TotalScope, shiftTargetUnits, ShiftProgressPercent);
 
         if (stats.ScopeNgRate >= criticalNgRatePercent || stats.AlarmPmnts.Count > 0)
         {

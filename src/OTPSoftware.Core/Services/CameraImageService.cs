@@ -295,6 +295,52 @@ public sealed partial class CameraImageService : ICameraImageService
         }
     }
 
+    public IReadOnlyList<CameraHostCircuitSnapshot> GetHostCircuitSnapshots()
+    {
+        var hostKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string key in _unreachableHostUntilTick.Keys)
+        {
+            hostKeys.Add(key);
+        }
+        foreach (string key in _lastSuccessfulProbeTick.Keys)
+        {
+            hostKeys.Add(key);
+        }
+
+        if (hostKeys.Count == 0)
+            return [];
+
+        long nowUtcTicks = _timeProvider.GetUtcNow().UtcTicks;
+        TimeZoneInfo localTz = _timeProvider.LocalTimeZone;
+        var list = new List<CameraHostCircuitSnapshot>(hostKeys.Count);
+
+        foreach (string hostName in hostKeys)
+        {
+            bool isOpen = _unreachableHostUntilTick.TryGetValue(hostName, out long blockedUntilTick) &&
+                          nowUtcTicks < blockedUntilTick;
+            double remainingSec = isOpen
+                ? Math.Round((double)(blockedUntilTick - nowUtcTicks) / TimeSpan.TicksPerSecond, 1)
+                : 0.0;
+
+            DateTime? lastSuccessLocal = null;
+            if (_lastSuccessfulProbeTick.TryGetValue(hostName, out long successUtcTicks) && successUtcTicks > 0)
+            {
+                lastSuccessLocal = TimeZoneInfo.ConvertTimeFromUtc(
+                    new DateTime(successUtcTicks, DateTimeKind.Utc),
+                    localTz);
+            }
+
+            list.Add(new CameraHostCircuitSnapshot(hostName, isOpen, remainingSec, lastSuccessLocal));
+        }
+
+        list.Sort(static (a, b) =>
+        {
+            int cmp = b.IsOpen.CompareTo(a.IsOpen);
+            return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(a.HostName, b.HostName);
+        });
+        return list;
+    }
+
     private bool IsHostBlocked(string path)
     {
         string hostName = SettingsService.GetUncServerName(path);
@@ -692,6 +738,7 @@ public sealed partial class CameraImageService : ICameraImageService
         var checkedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // a. Date directories derived from record Timestamp (±1 day for midnight crossovers)
+        bool timestampFolderExisted = false;
         if (timestamp.HasValue && timestamp.Value != DateTime.MinValue)
         {
             var timestampFolders = new List<string>();
@@ -716,7 +763,8 @@ public sealed partial class CameraImageService : ICameraImageService
                 sideCode,
                 strictSidePatterns,
                 timestamp,
-                cancellationToken);
+                cancellationToken,
+                out timestampFolderExisted);
             if (matchedTimestampDir is not null)
                 return matchedTimestampDir;
         }
@@ -757,14 +805,19 @@ public sealed partial class CameraImageService : ICameraImageService
             sideCode,
             strictSidePatterns,
             timestamp,
-            cancellationToken);
+            cancellationToken,
+            out _);
         if (matchedFallback is not null)
             return matchedFallback;
 
-        // Tier 3: Scan level-1 container subdirectories (SKIP folders starting with OK_ or NG_)
+        // Avoid crawling legacy containers on every wrong-side/missing-image miss when the timestamp's date folder already existed.
+        if (timestampFolderExisted)
+            return null;
+
+        // Tier 3: Bounded scan of newest level-1/level-2 container subdirectories (SKIP folders starting with OK_ or NG_)
         try
         {
-            var containerDirs = GetRecentContainerSubdirectories(rootPath, maxCount: 15, cancellationToken);
+            var containerDirs = GetRecentContainerSubdirectories(rootPath, maxCount: 3, cancellationToken);
             var tier3Candidates = new List<string>();
             foreach (var cDir in containerDirs)
             {
@@ -777,7 +830,7 @@ public sealed partial class CameraImageService : ICameraImageService
                 // Inspect level-2 inside container (e.g. 2026-11\2026-11-06)
                 try
                 {
-                    var l2Dirs = GetRecentContainerSubdirectories(cDir, maxCount: 10, cancellationToken);
+                    var l2Dirs = GetRecentContainerSubdirectories(cDir, maxCount: 3, cancellationToken);
                     foreach (var l2Dir in l2Dirs)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
@@ -804,7 +857,8 @@ public sealed partial class CameraImageService : ICameraImageService
                     sideCode,
                     strictSidePatterns,
                     timestamp,
-                    cancellationToken);
+                    cancellationToken,
+                    out _);
                 if (matchedTier3 is not null)
                     return matchedTier3;
             }
@@ -848,18 +902,21 @@ public sealed partial class CameraImageService : ICameraImageService
         string sideCode,
         IReadOnlyList<string> patterns,
         DateTime? targetTimestamp,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        out bool anyFolderExisted)
     {
         bool hasTargetTs = targetTimestamp.HasValue && targetTimestamp.Value != DateTime.MinValue;
         string? bestDir = null;
         long bestDeltaTicks = long.MaxValue;
         bool bestUsedNameTimestamp = false;
+        anyFolderExisted = false;
 
         foreach (string folder in candidateFolders)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!Directory.Exists(folder))
                 continue;
+            anyFolderExisted = true;
 
             foreach (string pat in patterns)
             {
@@ -1138,6 +1195,7 @@ public sealed partial class CameraImageService : ICameraImageService
         return Directory.EnumerateDirectories(parentDir)
             .Where(d =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 ReadOnlySpan<char> leaf = Path.GetFileName(d.AsSpan());
                 return !leaf.StartsWith("OK_", StringComparison.OrdinalIgnoreCase) &&
                        !leaf.StartsWith("NG_", StringComparison.OrdinalIgnoreCase);

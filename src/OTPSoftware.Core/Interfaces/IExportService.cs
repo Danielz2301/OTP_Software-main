@@ -26,6 +26,12 @@ public interface IExportService
         CancellationToken cancellationToken = default) =>
         ExportUnitDataAsync(units, path, append, includeMachine, cancellationToken);
 
+    Task ExportContainmentPanelsCsvAsync(
+        IReadOnlyList<UnitRecord> units,
+        string path,
+        CancellationToken cancellationToken = default) =>
+        throw new NotImplementedException();
+
     ShiftWindow GetShiftWindow(
         DateTime referenceTime,
         bool completedShift = false) =>

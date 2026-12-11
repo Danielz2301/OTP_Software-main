@@ -73,6 +73,9 @@ public sealed partial class StatisticsService : IStatisticsService
         public int MaxStreak { get; set; }
         public int ScopeNgCount { get; set; }
         public int ScopeMaxIndex { get; set; }
+        public DateTime LastTimestamp { get; set; }
+        public int LastIndex { get; set; }
+        public bool HasPrevious { get; set; }
     }
 
     private sealed class PmntDisplayCountInfo
@@ -120,7 +123,9 @@ public sealed partial class StatisticsService : IStatisticsService
 
     private static void AccumulateUnitStreak(
         UnitRecord unit,
-        Dictionary<TrackStreakKey, MachinePmntStreakInfo> streakDict)
+        Dictionary<TrackStreakKey, MachinePmntStreakInfo> streakDict,
+        ref HashSet<TrackStreakKey>? outOfOrderKeys,
+        bool checkOrder)
     {
         string pmnt = TrimOrEmpty(unit.Pmnt);
         if (pmnt.Length == 0)
@@ -138,6 +143,21 @@ public sealed partial class StatisticsService : IStatisticsService
                 Machine = machine,
                 Pmnt = pmnt
             };
+        }
+
+        if (checkOrder)
+        {
+            DateTime ts = unit.Timestamp ?? DateTime.MinValue;
+            if (info.HasPrevious && (ts < info.LastTimestamp || (ts == info.LastTimestamp && unit.Index < info.LastIndex)))
+            {
+                outOfOrderKeys ??= new HashSet<TrackStreakKey>(TrackStreakKeyComparer.Instance);
+                outOfOrderKeys.Add(key);
+                return;
+            }
+
+            info.LastTimestamp = ts;
+            info.LastIndex = unit.Index;
+            info.HasPrevious = true;
         }
 
         if (!unit.IsNg)
@@ -160,19 +180,52 @@ public sealed partial class StatisticsService : IStatisticsService
     }
 
     private static Dictionary<TrackStreakKey, MachinePmntStreakInfo> ComputeStreakDictionary(
-        IReadOnlyList<UnitRecord> sourceUnits)
+        IReadOnlyList<UnitRecord> sourceUnits,
+        out int resortedUnitsCount)
     {
+        resortedUnitsCount = 0;
         var streakDict = new Dictionary<TrackStreakKey, MachinePmntStreakInfo>(TrackStreakKeyComparer.Instance);
         if (sourceUnits.Count == 0)
         {
             return streakDict;
         }
 
-        bool needsSort = false;
-        DateTime prevTs = DateTime.MinValue;
-        int prevIndex = int.MinValue;
-        bool hasPrev = false;
+        HashSet<TrackStreakKey>? outOfOrderKeys = null;
+        for (int i = 0; i < sourceUnits.Count; i++)
+        {
+            var u = sourceUnits[i];
+            if (u is not null)
+            {
+                AccumulateUnitStreak(u, streakDict, ref outOfOrderKeys, checkOrder: true);
+            }
+        }
 
+        if (outOfOrderKeys is { Count: > 0 })
+        {
+            resortedUnitsCount = FixOutOfOrderStreaks(sourceUnits, outOfOrderKeys, streakDict);
+        }
+
+        return streakDict;
+    }
+
+    private static int FixOutOfOrderStreaks(
+        IReadOnlyList<UnitRecord> sourceUnits,
+        HashSet<TrackStreakKey> outOfOrderKeys,
+        Dictionary<TrackStreakKey, MachinePmntStreakInfo> streakDict)
+    {
+        foreach (var key in outOfOrderKeys)
+        {
+            if (streakDict.TryGetValue(key, out var info))
+            {
+                info.CurrentStreak = 0;
+                info.MaxStreak = 0;
+                info.ScopeNgCount = 0;
+                info.ScopeMaxIndex = 0;
+                info.HasPrevious = false;
+            }
+        }
+
+        var ordered = new List<(UnitRecord Unit, DateTime Timestamp, int Index, int Sequence)>();
         for (int i = 0; i < sourceUnits.Count; i++)
         {
             var u = sourceUnits[i];
@@ -181,44 +234,14 @@ public sealed partial class StatisticsService : IStatisticsService
                 continue;
             }
 
-            DateTime ts = u.Timestamp ?? DateTime.MinValue;
-            if (hasPrev && (ts < prevTs || (ts == prevTs && u.Index < prevIndex)))
+            string pmnt = TrimOrEmpty(u.Pmnt);
+            if (pmnt.Length == 0)
             {
-                needsSort = true;
-                break;
+                continue;
             }
 
-            prevTs = ts;
-            prevIndex = u.Index;
-            hasPrev = true;
-        }
-
-        if (!needsSort)
-        {
-            for (int i = 0; i < sourceUnits.Count; i++)
-            {
-                var u = sourceUnits[i];
-                if (u is not null)
-                {
-                    AccumulateUnitStreak(u, streakDict);
-                }
-            }
-
-            return streakDict;
-        }
-
-        return ComputeSortedStreakDictionary(sourceUnits, streakDict);
-    }
-
-    private static Dictionary<TrackStreakKey, MachinePmntStreakInfo> ComputeSortedStreakDictionary(
-        IReadOnlyList<UnitRecord> sourceUnits,
-        Dictionary<TrackStreakKey, MachinePmntStreakInfo> streakDict)
-    {
-        var ordered = new List<(UnitRecord Unit, DateTime Timestamp, int Index, int Sequence)>(sourceUnits.Count);
-        for (int i = 0; i < sourceUnits.Count; i++)
-        {
-            var u = sourceUnits[i];
-            if (u is not null)
+            var key = new TrackStreakKey(TrimOrEmpty(u.Source), pmnt);
+            if (outOfOrderKeys.Contains(key))
             {
                 ordered.Add((u, u.Timestamp ?? DateTime.MinValue, u.Index, i));
             }
@@ -236,12 +259,13 @@ public sealed partial class StatisticsService : IStatisticsService
             return cmp != 0 ? cmp : a.Sequence.CompareTo(b.Sequence);
         });
 
+        HashSet<TrackStreakKey>? unused = null;
         for (int i = 0; i < ordered.Count; i++)
         {
-            AccumulateUnitStreak(ordered[i].Unit, streakDict);
+            AccumulateUnitStreak(ordered[i].Unit, streakDict, ref unused, checkOrder: false);
         }
 
-        return streakDict;
+        return ordered.Count;
     }
 
     public UnitStatisticsResult GetUnitStatistics(
@@ -262,8 +286,18 @@ public sealed partial class StatisticsService : IStatisticsService
         UnitStatusFilter filterStatus,
         int consecutiveNgThreshold,
         UnitFilterSpec? displayFilter,
-        IReadOnlyList<UnitRecord>? streakSourceUnits)
+        IReadOnlyList<UnitRecord>? streakSourceUnits) =>
+        ComputeUnitStatistics(units, filterStatus, consecutiveNgThreshold, displayFilter, streakSourceUnits, out _);
+
+    internal UnitStatisticsResult ComputeUnitStatistics(
+        IReadOnlyList<UnitRecord> units,
+        UnitStatusFilter filterStatus,
+        int consecutiveNgThreshold,
+        UnitFilterSpec? displayFilter,
+        IReadOnlyList<UnitRecord>? streakSourceUnits,
+        out int resortedUnitsCount)
     {
+        resortedUnitsCount = 0;
         int totalScope = 0;
         int scopeNgCount = 0;
         int scopeXylv = 0;
@@ -294,10 +328,7 @@ public sealed partial class StatisticsService : IStatisticsService
             ? new HashSet<TrackStreakKey>(TrackStreakKeyComparer.Instance)
             : null;
 
-        bool needsSortedStreakPass = false;
-        DateTime prevTs = DateTime.MinValue;
-        int prevIndex = int.MinValue;
-        bool hasPrevUnit = false;
+        HashSet<TrackStreakKey>? outOfOrderKeys = null;
 
         if (units != null)
         {
@@ -323,20 +354,9 @@ public sealed partial class StatisticsService : IStatisticsService
                     }
                 }
 
-                if (inlineStreakDict is not null && !needsSortedStreakPass)
+                if (inlineStreakDict is not null)
                 {
-                    DateTime ts = u.Timestamp ?? DateTime.MinValue;
-                    if (hasPrevUnit && (ts < prevTs || (ts == prevTs && u.Index < prevIndex)))
-                    {
-                        needsSortedStreakPass = true;
-                    }
-                    else
-                    {
-                        prevTs = ts;
-                        prevIndex = u.Index;
-                        hasPrevUnit = true;
-                        AccumulateUnitStreak(u, inlineStreakDict);
-                    }
+                    AccumulateUnitStreak(u, inlineStreakDict, ref outOfOrderKeys, checkOrder: true);
                 }
 
                 if (effectiveSpec is not null && !UnitFilterService.MatchesDisplayFilter(u, effectiveSpec))
@@ -375,15 +395,14 @@ public sealed partial class StatisticsService : IStatisticsService
         Dictionary<TrackStreakKey, MachinePmntStreakInfo> streakDict;
         if (streakSourceUnits is not null)
         {
-            streakDict = ComputeStreakDictionary(streakSourceUnits);
-        }
-        else if (needsSortedStreakPass && units is not null)
-        {
-            inlineStreakDict!.Clear();
-            streakDict = ComputeSortedStreakDictionary(units, inlineStreakDict);
+            streakDict = ComputeStreakDictionary(streakSourceUnits, out resortedUnitsCount);
         }
         else
         {
+            if (outOfOrderKeys is { Count: > 0 } && units is not null)
+            {
+                resortedUnitsCount = FixOutOfOrderStreaks(units, outOfOrderKeys, inlineStreakDict!);
+            }
             streakDict = inlineStreakDict!;
         }
 

@@ -60,14 +60,30 @@ public sealed class AoiSpatialHeatmapBuilder
         IReadOnlyList<AoiHeatmapPanelSnapshot> items,
         AoiHeatmapFilterSpec? filter = null,
         int columns = DefaultColumns,
-        int rows = DefaultRows)
+        int rows = DefaultRows) =>
+        BuildInternal(DeduplicatePhysicalPanels(items), filter, columns, rows);
+
+    internal IReadOnlyList<AoiHeatmapPanelSnapshot> DeduplicatePanels(IReadOnlyList<AoiHeatmapPanelSnapshot>? items) =>
+        DeduplicatePhysicalPanels(items);
+
+    internal AoiSpatialHeatmapResult BuildDeduped(
+        IReadOnlyList<AoiHeatmapPanelSnapshot> dedupedItems,
+        AoiHeatmapFilterSpec? filter = null,
+        int columns = DefaultColumns,
+        int rows = DefaultRows) =>
+        BuildInternal(dedupedItems, filter, columns, rows);
+
+    private AoiSpatialHeatmapResult BuildInternal(
+        IReadOnlyList<AoiHeatmapPanelSnapshot> deduped,
+        AoiHeatmapFilterSpec? filter,
+        int columns,
+        int rows)
     {
         int safeColumns = Math.Max(1, columns);
         int safeRows = Math.Max(1, rows);
         int cellCount = checked(safeColumns * safeRows);
 
         var parsedFilter = ParsedFilter.From(filter);
-        var deduped = DeduplicatePhysicalPanels(items);
         var orderedPanels = CreateChronologicalPanelOrder(deduped);
         int totalInputPanels = orderedPanels.Count;
 
@@ -338,7 +354,31 @@ public sealed class AoiSpatialHeatmapBuilder
             targetRow: null,
             columns: columns,
             rows: rows,
-            maxCount: maxCount);
+            maxCount: maxCount,
+            alreadyDeduped: false);
+    }
+
+    internal AoiHeatmapPanelMatchResult FilterPanelsByRegionWithTotalDeduped(
+        IReadOnlyList<AoiHeatmapPanelSnapshot> dedupedItems,
+        AoiHeatmapFilterSpec? filter,
+        NormalizedRect region,
+        int maxCount = DefaultTopPanelsMaxCount,
+        int columns = DefaultColumns,
+        int rows = DefaultRows)
+    {
+        if (maxCount <= 0 || columns <= 0 || rows <= 0)
+            return AoiHeatmapPanelMatchResult.Empty;
+
+        return FilterPanelsInternal(
+            dedupedItems,
+            filter,
+            region,
+            targetCol: null,
+            targetRow: null,
+            columns: columns,
+            rows: rows,
+            maxCount: maxCount,
+            alreadyDeduped: true);
     }
 
     public IReadOnlyList<AoiHeatmapPanelHit> FilterPanelsByCell(
@@ -394,7 +434,35 @@ public sealed class AoiSpatialHeatmapBuilder
             targetRow: targetRow,
             columns: columns,
             rows: rows,
-            maxCount: maxCount);
+            maxCount: maxCount,
+            alreadyDeduped: false);
+    }
+
+    internal AoiHeatmapPanelMatchResult FilterPanelsByCellWithTotalDeduped(
+        IReadOnlyList<AoiHeatmapPanelSnapshot>? dedupedItems,
+        AoiHeatmapFilterSpec? filter,
+        int targetCol,
+        int targetRow,
+        int columns = DefaultColumns,
+        int rows = DefaultRows,
+        int maxCount = DefaultTopPanelsMaxCount)
+    {
+        if (columns <= 0 || rows <= 0 || maxCount <= 0 ||
+            (uint)targetCol >= (uint)columns || (uint)targetRow >= (uint)rows)
+        {
+            return AoiHeatmapPanelMatchResult.Empty;
+        }
+
+        return FilterPanelsInternal(
+            dedupedItems,
+            filter,
+            region: null,
+            targetCol: targetCol,
+            targetRow: targetRow,
+            columns: columns,
+            rows: rows,
+            maxCount: maxCount,
+            alreadyDeduped: true);
     }
 
     public IReadOnlyList<AoiHeatmapPanelHit> GetTopPanelsInFilter(
@@ -439,7 +507,30 @@ public sealed class AoiSpatialHeatmapBuilder
             targetRow: null,
             columns: columns,
             rows: rows,
-            maxCount: maxCount);
+            maxCount: maxCount,
+            alreadyDeduped: false);
+    }
+
+    internal AoiHeatmapPanelMatchResult GetTopPanelsInFilterWithTotalDeduped(
+        IReadOnlyList<AoiHeatmapPanelSnapshot> dedupedItems,
+        AoiHeatmapFilterSpec? filter,
+        int maxCount = DefaultTopPanelsMaxCount,
+        int columns = DefaultColumns,
+        int rows = DefaultRows)
+    {
+        if (maxCount <= 0 || columns <= 0 || rows <= 0)
+            return AoiHeatmapPanelMatchResult.Empty;
+
+        return FilterPanelsInternal(
+            dedupedItems,
+            filter,
+            new NormalizedRect(0.0, 0.0, 1.0, 1.0),
+            targetCol: null,
+            targetRow: null,
+            columns: columns,
+            rows: rows,
+            maxCount: maxCount,
+            alreadyDeduped: true);
     }
 
     private AoiHeatmapPanelMatchResult FilterPanelsInternal(
@@ -450,12 +541,15 @@ public sealed class AoiSpatialHeatmapBuilder
         int? targetRow,
         int columns,
         int rows,
-        int maxCount)
+        int maxCount,
+        bool alreadyDeduped)
     {
         if (items is null || items.Count == 0 || maxCount <= 0 || columns <= 0 || rows <= 0)
             return AoiHeatmapPanelMatchResult.Empty;
 
-        var deduped = DeduplicatePhysicalPanels(items);
+        IReadOnlyList<AoiHeatmapPanelSnapshot> deduped = alreadyDeduped
+            ? items
+            : DeduplicatePhysicalPanels(items);
         if (deduped.Count == 0)
             return AoiHeatmapPanelMatchResult.Empty;
 
@@ -471,7 +565,7 @@ public sealed class AoiSpatialHeatmapBuilder
             : default;
 
         var parsedFilter = ParsedFilter.From(filter);
-        var matched = new List<RankedPanelHit>();
+        var matched = new List<RankedPanelCandidate>();
 
         for (int panelIdx = 0; panelIdx < deduped.Count; panelIdx++)
         {
@@ -497,8 +591,8 @@ public sealed class AoiSpatialHeatmapBuilder
 
             int hitsInRegion = 0;
             int matchedCellCount = byCell ? 1 : 0;
-            Dictionary<string, FrequencyEntry>? codeCounts = null;
-            Dictionary<string, FrequencyEntry>? mesCounts = null;
+            FrequencyAccumulator codeCounts = default;
+            FrequencyAccumulator mesCounts = default;
 
             for (int i = 0; i < defects.Count; i++)
             {
@@ -557,26 +651,23 @@ public sealed class AoiSpatialHeatmapBuilder
 
                 hitsInRegion++;
 
-                IncrementFrequency(ref mesCounts, mesBelong, meta.PriorityRank, StringComparer.OrdinalIgnoreCase);
+                mesCounts.Increment(mesBelong, meta.PriorityRank, StringComparer.OrdinalIgnoreCase);
                 if (defectCode.Length > 0)
                 {
-                    IncrementFrequency(ref codeCounts, defectCode, meta.PriorityRank, StringComparer.OrdinalIgnoreCase);
+                    codeCounts.Increment(defectCode, meta.PriorityRank, StringComparer.OrdinalIgnoreCase);
                 }
             }
 
             if (hitsInRegion > 0)
             {
-                matched.Add(new RankedPanelHit(
+                matched.Add(new RankedPanelCandidate(
                     panelIdx,
                     panel.Timestamp ?? DateTime.MinValue,
-                    new AoiHeatmapPanelHit
-                    {
-                        Row = panel.Row,
-                        HitsInRegion = hitsInRegion,
-                        MatchedCellCount = matchedCellCount,
-                        TopDefectCode = SelectDominantKey(codeCounts),
-                        TopMesBelong = SelectDominantKey(mesCounts)
-                    }));
+                    panel.Row,
+                    hitsInRegion,
+                    matchedCellCount,
+                    codeCounts.SelectDominantKey(),
+                    mesCounts.SelectDominantKey()));
             }
         }
 
@@ -592,15 +683,23 @@ public sealed class AoiSpatialHeatmapBuilder
         var result = new AoiHeatmapPanelHit[count];
         for (int i = 0; i < count; i++)
         {
-            result[i] = matched[i].Hit;
+            var winner = matched[i];
+            result[i] = new AoiHeatmapPanelHit
+            {
+                Row = winner.Row,
+                HitsInRegion = winner.HitsInRegion,
+                MatchedCellCount = winner.MatchedCellCount,
+                TopDefectCode = winner.TopDefectCode,
+                TopMesBelong = winner.TopMesBelong
+            };
         }
 
         return new AoiHeatmapPanelMatchResult(result, totalMatched);
     }
 
-    private static int CompareMostHitsPanelHits(RankedPanelHit a, RankedPanelHit b)
+    private static int CompareMostHitsPanelHits(RankedPanelCandidate a, RankedPanelCandidate b)
     {
-        int hitCmp = b.Hit.HitsInRegion.CompareTo(a.Hit.HitsInRegion);
+        int hitCmp = b.HitsInRegion.CompareTo(a.HitsInRegion);
         if (hitCmp != 0)
             return hitCmp;
 
@@ -611,13 +710,13 @@ public sealed class AoiSpatialHeatmapBuilder
         return a.OriginalIndex.CompareTo(b.OriginalIndex);
     }
 
-    private static int CompareLatestPanelHits(RankedPanelHit a, RankedPanelHit b)
+    private static int CompareLatestPanelHits(RankedPanelCandidate a, RankedPanelCandidate b)
     {
         int timeCmp = b.Timestamp.CompareTo(a.Timestamp);
         if (timeCmp != 0)
             return timeCmp;
 
-        int hitCmp = b.Hit.HitsInRegion.CompareTo(a.Hit.HitsInRegion);
+        int hitCmp = b.HitsInRegion.CompareTo(a.HitsInRegion);
         if (hitCmp != 0)
             return hitCmp;
 
@@ -773,7 +872,7 @@ public sealed class AoiSpatialHeatmapBuilder
             return [];
 
         var result = new List<AoiHeatmapPanelSnapshot>(items.Count);
-        var seen = new Dictionary<PhysicalPanelKey, int>(PhysicalPanelKeyComparer.Instance);
+        var seen = new Dictionary<PhysicalPanelKey, int>(items.Count, PhysicalPanelKeyComparer.Instance);
 
         for (int i = 0; i < items.Count; i++)
         {
@@ -809,7 +908,7 @@ public sealed class AoiSpatialHeatmapBuilder
         return result;
     }
 
-    private static List<AoiHeatmapPanelSnapshot> CreateChronologicalPanelOrder(List<AoiHeatmapPanelSnapshot> deduped)
+    private static IReadOnlyList<AoiHeatmapPanelSnapshot> CreateChronologicalPanelOrder(IReadOnlyList<AoiHeatmapPanelSnapshot> deduped)
     {
         if (deduped.Count <= 1)
             return deduped;
@@ -857,7 +956,59 @@ public sealed class AoiSpatialHeatmapBuilder
 
     private readonly record struct FrequencyEntry(int Count, int BestPriorityRank);
 
-    private readonly record struct RankedPanelHit(int OriginalIndex, DateTime Timestamp, AoiHeatmapPanelHit Hit);
+    private struct FrequencyAccumulator
+    {
+        private string? _singleKey;
+        private int _singleCount;
+        private int _singleBestPriority;
+        private Dictionary<string, FrequencyEntry>? _many;
+
+        public void Increment(string key, int priorityRank, StringComparer comparer)
+        {
+            if (string.IsNullOrEmpty(key))
+                return;
+
+            if (_many is not null)
+            {
+                IncrementFrequency(ref _many, key, priorityRank, comparer);
+                return;
+            }
+
+            if (_singleKey is null)
+            {
+                _singleKey = key;
+                _singleCount = 1;
+                _singleBestPriority = priorityRank;
+                return;
+            }
+
+            if (comparer.Equals(_singleKey, key))
+            {
+                _singleCount++;
+                _singleBestPriority = Math.Min(_singleBestPriority, priorityRank);
+                return;
+            }
+
+            _many = new Dictionary<string, FrequencyEntry>(comparer);
+            _many[_singleKey] = new FrequencyEntry(_singleCount, _singleBestPriority);
+            _many[key] = new FrequencyEntry(1, priorityRank);
+            _singleKey = null;
+        }
+
+        public readonly string SelectDominantKey() =>
+            _many is not null
+                ? AoiSpatialHeatmapBuilder.SelectDominantKey(_many)
+                : (_singleKey ?? string.Empty);
+    }
+
+    private readonly record struct RankedPanelCandidate(
+        int OriginalIndex,
+        DateTime Timestamp,
+        DisplayRowViewModel Row,
+        int HitsInRegion,
+        int MatchedCellCount,
+        string TopDefectCode,
+        string TopMesBelong);
 
     private readonly struct ParsedFilter
     {

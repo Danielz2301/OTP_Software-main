@@ -563,6 +563,178 @@ public sealed class MainViewModelPollingP0Tests : IDisposable
         });
     }
 
+    [Fact]
+    public async Task CompleteRealtimePoll_AfterUnDrainedRotation_Poll2DoesNotAdvanceCheckpointPastGap()
+    {
+        await WpfStaTestHelper.RunAsync(async () =>
+        {
+            string dir = CreateTempDir();
+            string otpPath = Path.Combine(dir, "OTP_1.log");
+            string unloadPath = Path.Combine(dir, "UnLoad_1.log");
+            string mesPath = Path.Combine(dir, "MES_1.log");
+            string dbPath = Path.Combine(dir, "data", "otp-history.db");
+            Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
+
+            File.WriteAllText(
+                otpPath,
+                BuildOtpBlock("PANEL_OLD_001", 1) + BuildOtpBlock("PANEL_OLD_002", 2),
+                Encoding.UTF8);
+            WriteMachineSettings(dir, otpPath, unloadPath, mesPath);
+
+            var store = Track(new SqliteHistoryStore(dbPath));
+            var vm = CreateMainViewModel(dir, store);
+
+            await vm.LoadLogsAsync();
+            long initialOffset = new FileInfo(otpPath).Length;
+
+            LogTailState tailState = vm.EnsureTailStateForMachine(vm.MachineRows[0])!;
+            File.WriteAllText(otpPath, BuildOtpBlock("PANEL_NEW_1", 3), Encoding.UTF8);
+
+            // Poll 1: rotated with 0 drained files.
+            IReadOnlyList<MachineTailReadResult> poll1 =
+                await vm.BackgroundMonitor.PollMachinesTailAsync([tailState], timeoutSec: 5);
+            vm.CompleteRealtimePoll(poll1);
+
+            // Poll 2: subsequent healthy append on the new active file must NOT overwrite initialOffset.
+            File.AppendAllText(otpPath, BuildOtpBlock("PANEL_NEW_2", 4), Encoding.UTF8);
+            IReadOnlyList<MachineTailReadResult> poll2 =
+                await vm.BackgroundMonitor.PollMachinesTailAsync([tailState], timeoutSec: 5);
+            MachineTailReadResult poll2Res = Assert.Single(poll2);
+            Assert.False(poll2Res.Snapshot!.Rotated);
+            Assert.Null(poll2Res.Snapshot.ErrorText);
+            vm.CompleteRealtimePoll(poll2);
+
+            Assert.Contains(vm.DisplayState.AllUnits, u => u.PanelName == "PANEL_NEW_2");
+
+            vm.Dispose();
+            SqliteConnection.ClearAllPools();
+
+            using var verifyStore = new SqliteHistoryStore(dbPath);
+            IReadOnlyList<SyncCheckpoint> cps = await verifyStore.QuerySyncCheckpointsAsync(["EQP1"]);
+            SyncCheckpoint otpCp = Assert.Single(cps, cp => cp.StreamKind == "otp");
+            Assert.Equal(initialOffset, otpCp.ByteOffset);
+        });
+    }
+
+    [Fact]
+    public async Task LoadLogsAsync_WhenCheckpointedCatchUpFailsWithNonNetworkError_SurfacesWarning()
+    {
+        await WpfStaTestHelper.RunAsync(async () =>
+        {
+            string dir = CreateTempDir();
+            string otpPath = Path.Combine(dir, "OTP_1.log");
+            string unloadPath = Path.Combine(dir, "UnLoad_1.log");
+            string mesPath = Path.Combine(dir, "MES_1.log");
+            string dbPath = Path.Combine(dir, "data", "otp-history.db");
+            Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
+
+            File.WriteAllText(otpPath, BuildOtpBlock("PANEL_SEED", 1), Encoding.UTF8);
+            WriteMachineSettings(dir, otpPath, unloadPath, mesPath);
+
+            var dialog = new RecordingDialogService();
+            var store = Track(new SqliteHistoryStore(dbPath));
+            var vm = Track(new MainViewModel(
+                appRootDir: dir,
+                dialogService: dialog,
+                localizationService: new LocalizationService("en"),
+                historyStore: store,
+                enableHistoryPersistence: true));
+            vm.PersistUserStateOnClose = false;
+            vm.UiDispatcherOverride = WpfStaTestHelper.Dispatcher;
+
+            // Seed SQLite + checkpoint first.
+            await vm.LoadLogsAsync();
+            Assert.Empty(dialog.Messages);
+
+            // Lock OTP_1.log exclusively (0x80070020 sharing violation -> LastErrorWasNetworkIo == false, Initialized stays true on catch-up clone).
+            using var lockStream = new FileStream(otpPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            await vm.LoadLogsAsync();
+
+            Assert.Contains(
+                dialog.Messages,
+                m => m.Severity == DialogMessageSeverity.Warning &&
+                     m.Message.Contains("EQP1", StringComparison.OrdinalIgnoreCase));
+        });
+    }
+
+    [Fact]
+    public async Task AlertBanner_AlertsDifferentFixtureTier2_AndResetFixtureReTrigger_AndClearsOnReload()
+    {
+        await WpfStaTestHelper.RunAsync(async () =>
+        {
+            string dir = CreateTempDir();
+            string otpPath = Path.Combine(dir, "OTP_1.log");
+            string unloadPath = Path.Combine(dir, "UnLoad_1.log");
+            string mesPath = Path.Combine(dir, "MES_1.log");
+            string dbPath = Path.Combine(dir, "data", "otp-history.db");
+            Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
+
+            File.WriteAllText(otpPath, BuildOtpBlock("PANEL_SEED", 1), Encoding.UTF8);
+            WriteMachineSettings(dir, otpPath, unloadPath, mesPath);
+
+            var store = Track(new SqliteHistoryStore(dbPath));
+            var vm = CreateMainViewModel(dir, store);
+            await vm.LoadLogsAsync();
+
+            LogTailState tailState = vm.EnsureTailStateForMachine(vm.MachineRows[0])!;
+            int seq = 10;
+
+            string BuildPmntBlock(string panel, string pmnt, bool isNg)
+            {
+                DateTime ts = DateTime.Today.AddMinutes(5).AddSeconds(seq++);
+                string stamp = ts.ToString("yyyy-MM-dd HH:mm:ss");
+                return
+                    $"[{stamp}.000] [GovionLogger.cpp:100] START***\r\n" +
+                    $"[{stamp}.050] [GovionLogger.cpp:101] read value:{pmnt}\r\n" +
+                    $"[{stamp}.100] [GovionLogger.cpp:102] PANELNAME:{panel}\r\n" +
+                    (isNg ? $"[{stamp}.150] [GovionLogger.cpp:103] OTP-XYLV NG\r\n" : string.Empty) +
+                    $"[{stamp}.200] [GovionLogger.cpp:104] END***\r\n";
+            }
+
+            // 1. PMNT1A hits Tier-2 with streak = 5 -> AlertBanner shows PMNT1A
+            var batch1 = new StringBuilder();
+            for (int i = 1; i <= 5; i++)
+            {
+                batch1.Append(BuildPmntBlock($"P1A_NG_{i}", "PMNT1A", isNg: true));
+            }
+            File.AppendAllText(otpPath, batch1.ToString(), Encoding.UTF8);
+            vm.CompleteRealtimePoll(await vm.BackgroundMonitor.PollMachinesTailAsync([tailState], timeoutSec: 5));
+
+            Assert.True(vm.IsAlertVisible);
+            Assert.Contains("PMNT1A", vm.AlertMessage, StringComparison.OrdinalIgnoreCase);
+
+            // 2. Without dismissing, different fixture PMNT3B hits Tier-2 with streak = 3 (< 5) -> MUST NOT be swallowed!
+            var batch2 = new StringBuilder();
+            for (int i = 1; i <= 3; i++)
+            {
+                batch2.Append(BuildPmntBlock($"P3B_NG_{i}", "PMNT3B", isNg: true));
+            }
+            File.AppendAllText(otpPath, batch2.ToString(), Encoding.UTF8);
+            vm.CompleteRealtimePoll(await vm.BackgroundMonitor.PollMachinesTailAsync([tailState], timeoutSec: 5));
+
+            Assert.Contains("PMNT3B", vm.AlertMessage, StringComparison.OrdinalIgnoreCase);
+
+            // Push PMNT3B to streak = 4 without dismiss, then reset with 1 OK + 3 NG (new streak = 3 < 4) -> MUST re-alert!
+            File.AppendAllText(otpPath, BuildPmntBlock("P3B_NG_4", "PMNT3B", isNg: true), Encoding.UTF8);
+            vm.CompleteRealtimePoll(await vm.BackgroundMonitor.PollMachinesTailAsync([tailState], timeoutSec: 5));
+            Assert.Contains("P3B_NG_4", vm.AlertMessage, StringComparison.OrdinalIgnoreCase);
+
+            var batch3 = new StringBuilder();
+            batch3.Append(BuildPmntBlock("P3B_OK_RESET", "PMNT3B", isNg: false));
+            batch3.Append(BuildPmntBlock("P3B_RE_1", "PMNT3B", isNg: true));
+            batch3.Append(BuildPmntBlock("P3B_RE_2", "PMNT3B", isNg: true));
+            batch3.Append(BuildPmntBlock("P3B_RE_3", "PMNT3B", isNg: true));
+            File.AppendAllText(otpPath, batch3.ToString(), Encoding.UTF8);
+            vm.CompleteRealtimePoll(await vm.BackgroundMonitor.PollMachinesTailAsync([tailState], timeoutSec: 5));
+
+            Assert.Contains("P3B_RE_3", vm.AlertMessage, StringComparison.OrdinalIgnoreCase);
+
+            // 3. Reloading logs must hide any stale banner from previous session.
+            await vm.LoadLogsAsync();
+            Assert.False(vm.IsAlertVisible);
+        });
+    }
+
     private static async Task WaitUntilAsync(Func<bool> predicate, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
@@ -581,6 +753,21 @@ public sealed class MainViewModelPollingP0Tests : IDisposable
         public string? ShowOpenFileDialog(string title, string filter, string? initialDirectory = null) => null;
         public string? ShowSaveFileDialog(string title, string filter, string defaultExt, string initialFileName, string? initialDirectory = null) => null;
         public void ShowMessage(string message, string title, DialogMessageSeverity severity = DialogMessageSeverity.Information) { }
+        public void ShowMesDetailDialog(
+            DisplayRowViewModel item,
+            IReadOnlyList<MesPanelDetailRecord> details,
+            string mesLogPath,
+            BackgroundMonitorService? backgroundMonitor = null,
+            IReadOnlyList<CameraImageConfig>? cameraConfigs = null) { }
+    }
+
+    private sealed class RecordingDialogService : IDialogService
+    {
+        public List<(string Message, string Title, DialogMessageSeverity Severity)> Messages { get; } = [];
+        public string? ShowOpenFileDialog(string title, string filter, string? initialDirectory = null) => null;
+        public string? ShowSaveFileDialog(string title, string filter, string defaultExt, string initialFileName, string? initialDirectory = null) => null;
+        public void ShowMessage(string message, string title, DialogMessageSeverity severity = DialogMessageSeverity.Information) =>
+            Messages.Add((message, title, severity));
         public void ShowMesDetailDialog(
             DisplayRowViewModel item,
             IReadOnlyList<MesPanelDetailRecord> details,

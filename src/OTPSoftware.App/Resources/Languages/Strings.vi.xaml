@@ -63,7 +63,7 @@
     <sys:String x:Key="Filter_StatusNgShort">NG</sys:String>
     <sys:String x:Key="Filter_StatusOkShort">OK</sys:String>
     <sys:String x:Key="Filter_Pmnt">PMNT:</sys:String>
-    <sys:String x:Key="Filter_PmntTooltip">Ví dụ: PMNT1012A hoặc 1012 (Tự động lọc khi nhập)</sys:String>
+    <sys:String x:Key="Filter_PmntTooltip">Nhập một hoặc nhiều mã PMNT cách nhau bằng dấu phẩy, chấm phẩy hoặc dấu cách (VD: PMNT1012A, PMNT2045B)</sys:String>
     <sys:String x:Key="Filter_Panel">Panel:</sys:String>
     <sys:String x:Key="Filter_PanelTooltip">Nhập một phần mã Panel, VD: TL6869 (Tự động lọc)</sys:String>
     <sys:String x:Key="Filter_PresetShiftBtn">Ca hiện tại</sys:String>
@@ -240,6 +240,7 @@
     <sys:String x:Key="Menu_FilterPanelFormat">Lọc theo Panel: {0}</sys:String>
     <sys:String x:Key="Menu_OpenImageFolder">Mở thư mục ảnh Camera</sys:String>
     <sys:String x:Key="Menu_OpenImageFolderFormat">Mở thư mục ảnh: {0}</sys:String>
+    <sys:String x:Key="Menu_OpenImageFolderSideFormat">Mở thư mục ảnh {0}: {1}</sys:String>
 
     <sys:String x:Key="Menu_OpenImagesNoPanel">Mở thư mục ảnh (Không có mã Panel)</sys:String>
 
@@ -405,6 +406,8 @@
     <sys:String x:Key="MesDetail_ClipboardLockedError">Clipboard đang bận hoặc bị ứng dụng khác khóa — vui lòng thử sao chép lại.</sys:String>
     <sys:String x:Key="MesDetail_OpenImageFolderBtn">Mở thư mục ảnh</sys:String>
     <sys:String x:Key="MesDetail_OpenImageFolderTooltip">Mở thư mục ảnh camera của panel hiện tại trong Windows Explorer</sys:String>
+    <sys:String x:Key="MesDetail_OpenSideImageFolderBtnFormat">Mở ảnh {0}</sys:String>
+    <sys:String x:Key="MesDetail_OpenSideImageFolderTooltipFormat">Mở thư mục ảnh camera {0} của panel hiện tại trong Windows Explorer</sys:String>
     <sys:String x:Key="MesDetail_ScatterToggle">Điểm lỗi</sys:String>
     <sys:String x:Key="MesDetail_ScatterToggleToolTip">Hiển thị thêm các điểm lỗi rời rạc theo màu nhóm MES</sys:String>
     <sys:String x:Key="MesDetail_ResetHeatmapFiltersBtn">Đặt lại lọc</sys:String>
@@ -451,5 +454,100 @@
     <sys:String x:Key="CameraHealth_Online">Trực tuyến</sys:String>
     <sys:String x:Key="CameraHealth_Offline">Ngoại tuyến</sys:String>
     <sys:String x:Key="CameraHealth_ToolTipFormat">Camera {0} ({1}): {2}&#x0a;Đường dẫn: {3}</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- SHIFT & DAILY REPORTS                                            -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Main_ExportReportBtn">Xuất báo cáo</sys:String>
+    <sys:String x:Key="Main_ExportReportTooltip">Xuất báo cáo sản xuất Ca / Ngày sang HTML (In ra PDF) hoặc Excel CSV</sys:String>
+    <sys:String x:Key="Report_DialogTitle">Xuất Báo cáo Ca / Ngày</sys:String>
+    <sys:String x:Key="Report_DialogFilter">Báo cáo HTML (In PDF)|*.html|Bảng tổng hợp CSV (Excel)|*.csv</sys:String>
+    <sys:String x:Key="Status_ReportGenerating">● Đang tạo báo cáo ca/ngày...</sys:String>
+    <sys:String x:Key="Status_ReportSavedFormat">● Đã xuất báo cáo: {0} ({1:N0} tấm)</sys:String>
+    <sys:String x:Key="Status_AutoReportSavedFormat">● Đã tự động lưu báo cáo ({0}): {1}</sys:String>
+    <sys:String x:Key="Status_ReportNoData">Không có dữ liệu trong bộ lọc hiện tại để tạo báo cáo</sys:String>
+    <sys:String x:Key="Status_ReportErrorFormat">Lỗi xuất báo cáo: {0}</sys:String>
+
+    <!-- ================================================================ -->
+    <!-- PMNT LOT CONTAINMENT                                             -->
+    <!-- ================================================================ -->
+    <sys:String x:Key="Menu_AddPmntToFilter">Thêm PMNT vào lọc lô</sys:String>
+    <sys:String x:Key="Menu_AddPmntToFilterFormat">Thêm PMNT vào lọc lô: {0}</sys:String>
+    <sys:String x:Key="Tab_CopyPanelsBtn">Chép DS Panel</sys:String>
+    <sys:String x:Key="Tab_CopyPanelsTooltip">Chép toàn bộ mã Panel duy nhất đang lọc vào Clipboard (mỗi dòng 1 mã)</sys:String>
+    <sys:String x:Key="Tab_ExportLotCsvBtn">Xuất Lô CSV</sys:String>
+    <sys:String x:Key="Tab_ExportLotCsvTooltip">Xuất danh sách tấm duy nhất cần cách ly/kiểm lại ra file CSV (an toàn Excel)</sys:String>
+    <sys:String x:Key="Lot_DialogTitle">Xuất danh sách cách ly theo lô PMNT</sys:String>
+    <sys:String x:Key="Lot_DialogFilter">Tệp CSV (*.csv)|*.csv</sys:String>
+    <sys:String x:Key="Status_CopiedUniquePanelsFormat">● Đã chép {0:N0} mã Panel duy nhất vào Clipboard</sys:String>
+    <sys:String x:Key="Status_LotCsvSavedFormat">● Đã xuất {0:N0} tấm duy nhất ra {1}</sys:String>
+    <sys:String x:Key="Status_LotNoPanels">Không có mã Panel hợp lệ trong bộ lọc hiện tại</sys:String>
+
+    <!-- System Health Window -->
+    <sys:String x:Key="Footer_SystemHealthTooltip">Sức khỏe hệ thống &amp; Chẩn đoán</sys:String>
+    <sys:String x:Key="SysHealth_WindowTitle">Sức khỏe hệ thống &amp; Chẩn đoán</sys:String>
+    <sys:String x:Key="SysHealth_CardMemory">Bộ nhớ tiến trình</sys:String>
+    <sys:String x:Key="SysHealth_MemSubFormat">Heap: {0:F1} MB • RAM: {1:N0} tấm (Đã dọn: {2:N0})</sys:String>
+    <sys:String x:Key="SysHealth_CardStorage">Lưu trữ SQLite 15 ngày</sys:String>
+    <sys:String x:Key="SysHealth_StorageSubFormat">DB: {0:F2} MB • WAL: {1:F2} MB • Gen {2} • Rớt: {3}</sys:String>
+    <sys:String x:Key="SysHealth_CardIo">Luồng SMB các máy</sys:String>
+    <sys:String x:Key="SysHealth_IoSubFormat">FileSystemWatcher hoạt động: {0}</sys:String>
+    <sys:String x:Key="SysHealth_CardBreakers">Ngắt mạch SMB Host</sys:String>
+    <sys:String x:Key="SysHealth_AllClosed">Ổn định</sys:String>
+    <sys:String x:Key="SysHealth_OpenCountFormat">{0} Đang ngắt</sys:String>
+    <sys:String x:Key="SysHealth_BreakerSubFormat">{0} SMB host đang theo dõi</sys:String>
+    <sys:String x:Key="SysHealth_CapturedAtFormat">Cập nhật: {0}</sys:String>
+    <sys:String x:Key="SysHealth_SectionMachines">Sức khỏe luồng SMB theo máy</sys:String>
+    <sys:String x:Key="SysHealth_SectionBreakers">Circuit Breaker SMB Camera Host</sys:String>
+    <sys:String x:Key="SysHealth_SectionLogs">Đuôi nhật ký lỗi GUI gần đây</sys:String>
+    <sys:String x:Key="SysHealth_ColMachine">Máy</sys:String>
+    <sys:String x:Key="SysHealth_ColStream">Luồng</sys:String>
+    <sys:String x:Key="SysHealth_ColStatus">Trạng thái</sys:String>
+    <sys:String x:Key="SysHealth_ColLastMs">Gần nhất (ms)</sys:String>
+    <sys:String x:Key="SysHealth_ColAvgMs">TB (ms)</sys:String>
+    <sys:String x:Key="SysHealth_ColMaxMs">Tối đa (ms)</sys:String>
+    <sys:String x:Key="SysHealth_ColPolls">Số lượt</sys:String>
+    <sys:String x:Key="SysHealth_ColTimeouts">Quá giờ</sys:String>
+    <sys:String x:Key="SysHealth_ColUnreach">Mất kết nối</sys:String>
+    <sys:String x:Key="SysHealth_ColLastActivity">Hoạt động cuối</sys:String>
+    <sys:String x:Key="SysHealth_ColLastError">Lỗi gần nhất</sys:String>
+    <sys:String x:Key="SysHealth_ColHost">SMB Host</sys:String>
+    <sys:String x:Key="SysHealth_ColBreakerState">Trạng thái mạch</sys:String>
+    <sys:String x:Key="SysHealth_ColCooldown">Chờ mở lại (s)</sys:String>
+    <sys:String x:Key="SysHealth_ColLastProbeOk">Kiểm tra OK cuối</sys:String>
+    <sys:String x:Key="SysHealth_BtnRefresh">Làm mới</sys:String>
+    <sys:String x:Key="SysHealth_BtnCopyDiag">Chép báo cáo lỗi</sys:String>
+    <sys:String x:Key="SysHealth_BtnOpenLogs">Mở thư mục Logs</sys:String>
+    <sys:String x:Key="SysHealth_BtnClose">Đóng</sys:String>
+    <sys:String x:Key="SysHealth_StatusCopied">Đã sao chép báo cáo chẩn đoán vào clipboard.</sys:String>
+    <sys:String x:Key="SysHealth_StatusOpenFolderBlocked">Thư mục logs bị chặn hoặc không hợp lệ.</sys:String>
+    <sys:String x:Key="SysHealth_StateOpen">Đang ngắt (Chờ hồi)</sys:String>
+    <sys:String x:Key="SysHealth_StateClosed">Đóng (Thông)</sys:String>
+    <sys:String x:Key="SysHealth_EmptyLog">(Không có dòng lỗi GUI nào gần đây)</sys:String>
+    <sys:String x:Key="SysHealth_StatusHealthy">Khỏe</sys:String>
+    <sys:String x:Key="SysHealth_StatusSlow">Chậm</sys:String>
+    <sys:String x:Key="SysHealth_StatusTimeout">Quá giờ</sys:String>
+    <sys:String x:Key="SysHealth_StatusUnreachable">Mất kết nối</sys:String>
+    <sys:String x:Key="SysHealth_StatusError">Lỗi</sys:String>
+    <sys:String x:Key="SysHealth_StatusIdle">Nghỉ</sys:String>
+
+    <!-- Live Shift Forecast Strip -->
+    <sys:String x:Key="Forecast_StripLabel">DỰ BÁO CUỐI CA</sys:String>
+    <sys:String x:Key="Forecast_ShiftDay">Ca Ngày</sys:String>
+    <sys:String x:Key="Forecast_ShiftNight">Ca Đêm</sys:String>
+    <sys:String x:Key="Forecast_ShiftSummaryFormat">{0} • {1:F1}h / {2:F1}h</sys:String>
+    <sys:String x:Key="Forecast_ActualLabel">Thực đạt ca:</sys:String>
+    <sys:String x:Key="Forecast_ActualPaceFormat">{0:N0} tấm ({1:N0}/h)</sys:String>
+    <sys:String x:Key="Forecast_ProjectedOutputLabel">Dự kiến cuối ca:</sys:String>
+    <sys:String x:Key="Forecast_ProjectedOutputFormat">~{0:N0} tấm</sys:String>
+    <sys:String x:Key="Forecast_PendingValue">--</sys:String>
+    <sys:String x:Key="Forecast_VerdictWarmupFormat">Đang lấy mẫu ({0}p)</sys:String>
+    <sys:String x:Key="Forecast_VerdictBelowMinFormat">Thiếu (&lt; {0:N0})</sys:String>
+    <sys:String x:Key="Forecast_VerdictWithinBandFormat">Đạt ({0:N0}–{1:N0})</sys:String>
+    <sys:String x:Key="Forecast_VerdictMeetsMaxFormat">Đạt ≥ {0:N0}</sys:String>
+    <sys:String x:Key="Forecast_ProjectedNgLabel">NG% cuối ca:</sys:String>
+    <sys:String x:Key="Forecast_ProjectedNgFormat">~{0:F2}%</sys:String>
+    <sys:String x:Key="Forecast_NgPending">Chờ mẫu</sys:String>
+    <sys:String x:Key="Forecast_TooltipFormat">Dự báo cuối ca theo tốc độ hiện tại ({0} {1})&#10;Đã chạy: {2:F1}h | Còn lại: {3:F1}h&#10;Thực đạt ca: {4:N0} tấm | Tốc độ TB: {5:N0}/h | 60p gần nhất: {6:N0}/h&#10;Mục tiêu cả 2 máy: {7:N0}–{8:N0} tấm&#10;Cần đạt phần còn lại: {9:N0}/h (đạt {7:N0}) • {10:N0}/h (đạt {8:N0})&#10;NG% ca hiện tại: {11:F2}% | NG% 60p gần nhất: {12:F2}% ({13:N0} tấm)</sys:String>
 
 </ResourceDictionary>

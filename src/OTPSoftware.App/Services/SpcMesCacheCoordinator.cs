@@ -215,6 +215,10 @@ internal sealed class SpcMesCacheCoordinator : IDisposable
         }
 
         CancelCtsSafe(ctsToCancel);
+        if (clearRecords)
+        {
+            _backgroundMonitor.ClearSpcScanCache();
+        }
         if (loadingChanged)
         {
             NotifyLoadingStateSafe();
@@ -233,6 +237,7 @@ internal sealed class SpcMesCacheCoordinator : IDisposable
         }
 
         CancelCtsSafe(ctsToCancel);
+        _backgroundMonitor.ClearSpcScanCache();
         if (loadingChanged)
         {
             NotifyLoadingStateSafe();
@@ -866,16 +871,8 @@ internal sealed class SpcMesCacheCoordinator : IDisposable
                             !token.IsCancellationRequested &&
                             generation == _spcMesLoadGeneration)
                         {
-                            if (_hasPendingTrailingRefresh &&
-                                _pendingTrailingPlan is { } nextPlan &&
-                                nextPlan.Epoch == _spcMesCacheEpoch &&
-                                string.Equals(nextPlan.CacheKey, currentPlan.CacheKey, StringComparison.Ordinal))
+                            if (TryConsumeTrailingRefreshLocked(generation, token, ref currentPlan, ref currentInvalidationVersion))
                             {
-                                _hasPendingTrailingRefresh = false;
-                                _pendingTrailingPlan = null;
-                                currentPlan = nextPlan;
-                                currentInvalidationVersion = _spcMesInvalidationVersion;
-                                _inflightSpcInvalidationVersion = currentInvalidationVersion;
                                 retryTrailing = true;
                             }
                             else
@@ -915,18 +912,11 @@ internal sealed class SpcMesCacheCoordinator : IDisposable
                         ResetResolveMemoLocked();
                         updated = true;
 
-                        if (_hasPendingTrailingRefresh &&
-                            _pendingTrailingPlan is { } nextPlan &&
-                            nextPlan.Epoch == _spcMesCacheEpoch &&
-                            string.Equals(nextPlan.CacheKey, currentPlan.CacheKey, StringComparison.Ordinal))
-                        {
-                            _hasPendingTrailingRefresh = false;
-                            _pendingTrailingPlan = null;
-                            currentPlan = nextPlan;
-                            currentInvalidationVersion = _spcMesInvalidationVersion;
-                            _inflightSpcInvalidationVersion = currentInvalidationVersion;
-                            runTrailingPass = true;
-                        }
+                        runTrailingPass = TryConsumeTrailingRefreshLocked(
+                            generation,
+                            token,
+                            ref currentPlan,
+                            ref currentInvalidationVersion);
                     }
                 }
 
@@ -943,7 +933,22 @@ internal sealed class SpcMesCacheCoordinator : IDisposable
 
                 if (!runTrailingPass)
                 {
-                    break;
+                    lock (_spcMesCacheLock)
+                    {
+                        if (TryConsumeTrailingRefreshLocked(
+                                generation,
+                                token,
+                                ref currentPlan,
+                                ref currentInvalidationVersion))
+                        {
+                            continue;
+                        }
+
+                        // Clear in-flight state in the same lock so concurrent RefreshAsync cannot latch onto an exiting loop.
+                        bool unusedLoadingChanged = false;
+                        ClearInflightExitLocked(localCts, generation, ref unusedLoadingChanged);
+                        break;
+                    }
                 }
             }
         }
@@ -970,18 +975,7 @@ internal sealed class SpcMesCacheCoordinator : IDisposable
             bool loadingChanged = false;
             lock (_spcMesCacheLock)
             {
-                if (ReferenceEquals(_spcMesLoadCts, localCts))
-                {
-                    _spcMesLoadCts = null;
-                }
-                if (_spcMesLoadGeneration == generation)
-                {
-                    _inflightSpcMesKey = null;
-                    _inflightSpcInvalidationVersion = -1;
-                    _hasPendingTrailingRefresh = false;
-                    _pendingTrailingPlan = null;
-                    loadingChanged = SetLoadingLocked(false);
-                }
+                ClearInflightExitLocked(localCts, generation, ref loadingChanged);
             }
 
             DisposeCtsSafe(localCts);
@@ -990,6 +984,54 @@ internal sealed class SpcMesCacheCoordinator : IDisposable
                 NotifyLoadingStateSafe();
             }
             activeTcs.TrySetResult();
+        }
+    }
+
+    private bool TryConsumeTrailingRefreshLocked(
+        long generation,
+        CancellationToken token,
+        ref SpcMesScopePlan currentPlan,
+        ref long currentInvalidationVersion)
+    {
+        if (_disposed ||
+            token.IsCancellationRequested ||
+            generation != _spcMesLoadGeneration ||
+            !_hasPendingTrailingRefresh ||
+            _pendingTrailingPlan is not { } nextPlan ||
+            nextPlan.Epoch != _spcMesCacheEpoch ||
+            !string.Equals(nextPlan.CacheKey, currentPlan.CacheKey, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        _hasPendingTrailingRefresh = false;
+        _pendingTrailingPlan = null;
+        currentPlan = nextPlan;
+        currentInvalidationVersion = _spcMesInvalidationVersion;
+        _inflightSpcInvalidationVersion = currentInvalidationVersion;
+        return true;
+    }
+
+    private void ClearInflightExitLocked(
+        CancellationTokenSource localCts,
+        long generation,
+        ref bool loadingChanged)
+    {
+        if (ReferenceEquals(_spcMesLoadCts, localCts))
+        {
+            _spcMesLoadCts = null;
+        }
+
+        if (_spcMesLoadGeneration == generation)
+        {
+            _inflightSpcMesKey = null;
+            _inflightSpcInvalidationVersion = -1;
+            _hasPendingTrailingRefresh = false;
+            _pendingTrailingPlan = null;
+            if (SetLoadingLocked(false))
+            {
+                loadingChanged = true;
+            }
         }
     }
 

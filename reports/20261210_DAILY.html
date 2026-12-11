@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OTP Daily Report (2026-12-10)</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --ok: #10b981;
+    --ng: #ef4444;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.45; }
+  .toolbar { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; padding: 10px 24px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 8px rgba(15,23,42,0.2); }
+  .toolbar-meta { font-weight: 600; font-size: 13px; color: #cbd5e1; }
+  .print-btn { background: #3b82f6; color: #fff; border: none; border-radius: 6px; padding: 7px 14px; font-weight: 600; cursor: pointer; font-size: 13px; }
+  .print-btn:hover { background: #2563eb; }
+  .container { max-width: 1200px; margin: 18px auto 32px; padding: 0 18px; }
+  .report-header { background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc; border-radius: 10px; padding: 18px 22px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  .report-header h1 { margin: 0 0 6px; font-size: 20px; }
+  .meta-line { color: #cbd5e1; font-size: 12px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #1d4ed8; color: #fff; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+  .kpi-value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .ok-text { color: #059669; }
+  .ng-text { color: #dc2626; }
+  .chart-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+  .chart-card svg, .heatmap-svg { width: 100%; height: auto; display: block; }
+  .section-gap { margin-top: 14px; }
+  h2 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border-bottom: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; }
+  th { background: #f1f5f9; font-weight: 700; color: #334155; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty-note { color: var(--muted); font-style: italic; padding: 12px 0; }
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    body { background: #fff; font-size: 11px; }
+    .no-print { display: none !important; }
+    .container { max-width: 100%; margin: 0; padding: 0; }
+    .card, .report-header { break-inside: avoid; page-break-inside: avoid; }
+    .chart-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar no-print">
+  <div class="toolbar-meta">20261210_DAILY &bull; 2026-12-10</div>
+  <button type="button" class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+</div>
+<div class="container">
+<header class="report-header">
+  <div>
+    <span class="badge">DAILY REPORT &bull; DAILY</span>
+    <h1>OTP Daily Report (2026-12-10)</h1>
+    <div class="meta-line">Window: 2026-12-10 08:30:00 &ndash; 2026-12-11 08:29:59 &bull; Scope: All</div>
+  </div>
+  <div style="text-align:right;">
+    <div class="meta-line">Report ID: <strong>20261210_DAILY</strong></div>
+    <div class="meta-line">Generated: 2026-12-11 16:13:59</div>
+  </div>
+</header>
+<div class="kpi-grid">
+  <div class="card">
+    <div class="kpi-label">Total Inspected</div>
+    <div class="kpi-value ">3,307</div>
+    <div class="kpi-sub">2 machines</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">PASS (OK / FPY)</div>
+    <div class="kpi-value ok-text">3,305</div>
+    <div class="kpi-sub">FPY 99.94%</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">FAIL (NG)</div>
+    <div class="kpi-value ng-text">2</div>
+    <div class="kpi-sub">NG 0.06%</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Shift Target</div>
+    <div class="kpi-value ">11.0%</div>
+    <div class="kpi-sub">3,307 / 30,000</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Optical Defects</div>
+    <div class="kpi-value ">2</div>
+    <div class="kpi-sub">XY:2 ON:0 OFF:0 FLK:0</div>
+  </div>
+</div>
+<div class="chart-row">
+  <section class="card chart-card">
+    <h2>Hourly Throughput &amp; NG Rate</h2>
+<svg viewBox="0 0 560 210" role="img" aria-label="Hourly Throughput Chart">
+  <rect x="0" y="0" width="560" height="210" fill="#ffffff"/>
+  <line x1="36" y1="176" x2="524" y2="176" stroke="#94a3b8" stroke-width="1"/>
+  <rect x="43.7" y="46.1" width="25.2" height="129.5" fill="#10b981" rx="1"/>
+  <text x="56.3" y="200" font-size="9" text-anchor="middle" fill="#475569">08:30</text>
+  <rect x="84.4" y="62.6" width="25.2" height="113.4" fill="#10b981" rx="1"/>
+  <text x="97.0" y="200" font-size="9" text-anchor="middle" fill="#475569">09:30</text>
+  <rect x="125.1" y="78.6" width="25.2" height="97.4" fill="#10b981" rx="1"/>
+  <text x="137.7" y="200" font-size="9" text-anchor="middle" fill="#475569">10:30</text>
+  <rect x="165.7" y="156.6" width="25.2" height="19.4" fill="#10b981" rx="1"/>
+  <text x="178.3" y="200" font-size="9" text-anchor="middle" fill="#475569">11:30</text>
+  <rect x="206.4" y="18.0" width="25.2" height="158.0" fill="#10b981" rx="1"/>
+  <text x="219.0" y="200" font-size="9" text-anchor="middle" fill="#475569">12:30</text>
+  <rect x="247.1" y="18.0" width="25.2" height="158.0" fill="#10b981" rx="1"/>
+  <text x="259.7" y="200" font-size="9" text-anchor="middle" fill="#475569">13:30</text>
+  <rect x="287.7" y="18.4" width="25.2" height="157.6" fill="#10b981" rx="1"/>
+  <text x="300.3" y="200" font-size="9" text-anchor="middle" fill="#475569">14:30</text>
+  <rect x="328.4" y="25.0" width="25.2" height="151.0" fill="#10b981" rx="1"/>
+  <text x="341.0" y="200" font-size="9" text-anchor="middle" fill="#475569">15:30</text>
+  <rect x="369.1" y="32.0" width="25.2" height="143.6" fill="#10b981" rx="1"/>
+  <text x="381.7" y="200" font-size="9" text-anchor="middle" fill="#475569">16:30</text>
+  <rect x="409.7" y="80.7" width="25.2" height="95.3" fill="#10b981" rx="1"/>
+  <text x="422.3" y="200" font-size="9" text-anchor="middle" fill="#475569">17:30</text>
+  <rect x="450.4" y="42.8" width="25.2" height="133.2" fill="#10b981" rx="1"/>
+  <text x="463.0" y="200" font-size="9" text-anchor="middle" fill="#475569">18:30</text>
+  <rect x="491.1" y="169.0" width="25.2" height="7.0" fill="#10b981" rx="1"/>
+  <text x="503.7" y="200" font-size="9" text-anchor="middle" fill="#475569">07:30</text>
+  <polyline fill="none" stroke="#f59e0b" stroke-width="2" points="56.3,165.9 97.0,176.0 137.7,176.0 178.3,176.0 219.0,176.0 259.7,176.0 300.3,176.0 341.0,176.0 381.7,166.8 422.3,176.0 463.0,176.0 503.7,176.0"/>
+</svg>
+  </section>
+  <section class="card chart-card">
+    <h2>Top Defect PMNT Pareto</h2>
+<svg viewBox="0 0 560 210" role="img" aria-label="Pareto Defect Chart">
+  <rect x="0" y="0" width="560" height="210" fill="#ffffff"/>
+  <line x1="36" y1="170" x2="524" y2="170" stroke="#94a3b8" stroke-width="1"/>
+  <rect x="87.2" y="18.0" width="141.5" height="152.0" fill="#3b82f6" rx="2"/>
+  <text x="158.0" y="15.0" font-size="9" text-anchor="middle" fill="#0f172a">1</text>
+  <text x="158.0" y="198" font-size="9" text-anchor="middle" fill="#475569">PMNT1008B</text>
+  <rect x="331.2" y="18.0" width="141.5" height="152.0" fill="#3b82f6" rx="2"/>
+  <text x="402.0" y="15.0" font-size="9" text-anchor="middle" fill="#0f172a">1</text>
+  <text x="402.0" y="198" font-size="9" text-anchor="middle" fill="#475569">PMNT1030B</text>
+  <polyline fill="none" stroke="#ef4444" stroke-width="2" points="158.0,94.0 402.0,18.0"/>
+</svg>
+  </section>
+</div>
+<section class="card section-gap">
+  <h2>AOI Spatial Defect Heatmap (32&#215;18)</h2>
+<div class="kpi-sub" style="margin-bottom:8px;">Plotted Panels: <strong>518</strong> &bull; Defects: <strong>1,232</strong> &bull; Hotspots: <strong>99</strong> &bull; PIC Abnormal: <strong>12</strong> &bull; ALG Abnormal: <strong>0</strong></div>
+<svg class="heatmap-svg" viewBox="0 0 576 324" role="img" aria-label="AOI Spatial Heatmap">
+  <rect x="0" y="0" width="576" height="324" fill="#0f172a" rx="4"/>
+  <rect x="0" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.50" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,1) Panels:7 Defects:15 Code:MDBRP</title></rect>
+  <rect x="18" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (2,1) Panels:4 Defects:6 Code:MOPTN</title></rect>
+  <rect x="36" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (3,1) Panels:4 Defects:9 Code:MOPTN</title></rect>
+  <rect x="54" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (4,1) Panels:3 Defects:5 Code:MOPTN</title></rect>
+  <rect x="72" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (5,1) Panels:3 Defects:5 Code:MDDPT</title></rect>
+  <rect x="90" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (6,1) Panels:3 Defects:3 Code:MDDPT</title></rect>
+  <rect x="108" y="0" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="126" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (8,1) Panels:1 Defects:1 Code:COPTN</title></rect>
+  <rect x="144" y="0" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="162" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (10,1) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="180" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.52" stroke="#ffffff" stroke-width="1.5"><title>Cell (11,1) Panels:8 Defects:9 Code:COPTN</title></rect>
+  <rect x="198" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (12,1) Panels:3 Defects:4 Code:MDBRP</title></rect>
+  <rect x="216" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (13,1) Panels:2 Defects:3 Code:MDDPT</title></rect>
+  <rect x="234" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (14,1) Panels:1 Defects:2 Code:MDDPT</title></rect>
+  <rect x="252" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (15,1) Panels:3 Defects:5 Code:MOPTN</title></rect>
+  <rect x="270" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.52" stroke="#ffffff" stroke-width="1.5"><title>Cell (16,1) Panels:8 Defects:10 Code:COPTN</title></rect>
+  <rect x="288" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.56" stroke="#ffffff" stroke-width="1.5"><title>Cell (17,1) Panels:10 Defects:11 Code:COPTN</title></rect>
+  <rect x="306" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (18,1) Panels:2 Defects:2 Code:COPTN</title></rect>
+  <rect x="324" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (19,1) Panels:2 Defects:2 Code:MOPTN</title></rect>
+  <rect x="342" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.48" stroke="#ffffff" stroke-width="1.5"><title>Cell (20,1) Panels:6 Defects:6 Code:COPTN</title></rect>
+  <rect x="360" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (21,1) Panels:4 Defects:4 Code:COPTN</title></rect>
+  <rect x="378" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (22,1) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="396" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.50" stroke="#ffffff" stroke-width="1.5"><title>Cell (23,1) Panels:7 Defects:7 Code:COPTN</title></rect>
+  <rect x="414" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (24,1) Panels:1 Defects:2 Code:COPTN</title></rect>
+  <rect x="432" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (25,1) Panels:1 Defects:1 Code:COPTN</title></rect>
+  <rect x="450" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (26,1) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="468" y="0" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="486" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (28,1) Panels:3 Defects:3 Code:MDDPT</title></rect>
+  <rect x="504" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (29,1) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="522" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (30,1) Panels:2 Defects:3 Code:MDDPT</title></rect>
+  <rect x="540" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (31,1) Panels:1 Defects:1 Code:COPTN</title></rect>
+  <rect x="558" y="0" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (32,1) Panels:4 Defects:9 Code:MOPTN</title></rect>
+  <rect x="0" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,2) Panels:3 Defects:7 Code:MBDRY</title></rect>
+  <rect x="18" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="36" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="54" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="72" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (5,2) Panels:1 Defects:1 Code:MLDBT</title></rect>
+  <rect x="90" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,2) Panels:1 Defects:1 Code:MDBRP</title></rect>
+  <rect x="108" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,2) Panels:1 Defects:1 Code:MDBTD</title></rect>
+  <rect x="126" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (8,2) Panels:2 Defects:2 Code:MFRLS</title></rect>
+  <rect x="144" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (9,2) Panels:1 Defects:1 Code:MFRLS</title></rect>
+  <rect x="162" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (10,2) Panels:3 Defects:4 Code:MDDPT</title></rect>
+  <rect x="180" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,2) Panels:1 Defects:1 Code:MBWST</title></rect>
+  <rect x="198" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="216" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="234" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (14,2) Panels:2 Defects:5 Code:MDDPT</title></rect>
+  <rect x="252" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (15,2) Panels:1 Defects:1 Code:MDBRP</title></rect>
+  <rect x="270" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="288" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (17,2) Panels:2 Defects:2 Code:MLDDK</title></rect>
+  <rect x="306" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (18,2) Panels:4 Defects:5 Code:COPTN</title></rect>
+  <rect x="324" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="342" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="360" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (21,2) Panels:2 Defects:2 Code:MDBRP</title></rect>
+  <rect x="378" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="414" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (24,2) Panels:1 Defects:2 Code:MPPTC</title></rect>
+  <rect x="432" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="450" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (26,2) Panels:2 Defects:30 Code:MOPTN</title></rect>
+  <rect x="468" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,2) Panels:1 Defects:19 Code:MOPTN</title></rect>
+  <rect x="486" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (29,2) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="522" y="18" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (30,2) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="540" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="18" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,3) Panels:3 Defects:4 Code:MOPTN</title></rect>
+  <rect x="18" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (2,3) Panels:2 Defects:2 Code:MDBRP</title></rect>
+  <rect x="36" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (3,3) Panels:1 Defects:1 Code:MBWST</title></rect>
+  <rect x="54" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="72" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="90" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,3) Panels:1 Defects:1 Code:MBWST</title></rect>
+  <rect x="108" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,3) Panels:1 Defects:2 Code:MPPTC</title></rect>
+  <rect x="126" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (8,3) Panels:2 Defects:4 Code:MDAD2</title></rect>
+  <rect x="144" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="162" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="180" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,3) Panels:1 Defects:1 Code:COPTN</title></rect>
+  <rect x="198" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="216" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="234" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (14,3) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="252" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (15,3) Panels:1 Defects:1 Code:MLDDK</title></rect>
+  <rect x="270" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (16,3) Panels:1 Defects:1 Code:MLDDK</title></rect>
+  <rect x="288" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (17,3) Panels:2 Defects:2 Code:MLDDK</title></rect>
+  <rect x="306" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (18,3) Panels:3 Defects:3 Code:COPTN</title></rect>
+  <rect x="324" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="342" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (20,3) Panels:1 Defects:1 Code:COPTN</title></rect>
+  <rect x="360" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="378" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (22,3) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="396" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="414" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (24,3) Panels:1 Defects:4 Code:MOPTN</title></rect>
+  <rect x="432" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="450" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (26,3) Panels:2 Defects:44 Code:MOPTN</title></rect>
+  <rect x="468" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,3) Panels:1 Defects:2 Code:MPPTC</title></rect>
+  <rect x="486" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="36" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (30,3) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="540" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="36" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,4) Panels:4 Defects:11 Code:MBDRY</title></rect>
+  <rect x="18" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="36" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (3,4) Panels:1 Defects:1 Code:MBWST</title></rect>
+  <rect x="54" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="72" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="90" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,4) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="108" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,4) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="126" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (8,4) Panels:1 Defects:4 Code:MDAD2</title></rect>
+  <rect x="144" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (9,4) Panels:3 Defects:7 Code:MOPTN</title></rect>
+  <rect x="162" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (10,4) Panels:1 Defects:1 Code:MDAD2</title></rect>
+  <rect x="180" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,4) Panels:1 Defects:2 Code:MPPTC</title></rect>
+  <rect x="198" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="216" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (13,4) Panels:1 Defects:1 Code:MDBRP</title></rect>
+  <rect x="234" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (14,4) Panels:1 Defects:1 Code:MOPTN</title></rect>
+  <rect x="252" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="270" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="288" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="306" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="324" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (19,4) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="342" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (20,4) Panels:1 Defects:2 Code:MPPTC</title></rect>
+  <rect x="360" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (21,4) Panels:1 Defects:1 Code:COPTN</title></rect>
+  <rect x="378" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (22,4) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="396" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="414" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="432" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="450" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="468" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,4) Panels:1 Defects:1 Code:MOPTN</title></rect>
+  <rect x="486" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (28,4) Panels:1 Defects:2 Code:MFGLS</title></rect>
+  <rect x="504" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (29,4) Panels:2 Defects:2 Code:MLDBT</title></rect>
+  <rect x="522" y="54" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (30,4) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="540" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="54" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,5) Panels:5 Defects:5 Code:MBDRY</title></rect>
+  <rect x="18" y="72" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="36" y="72" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="54" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (4,5) Panels:1 Defects:1 Code:MBWST</title></rect>
+  <rect x="72" y="72" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="90" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,5) Panels:1 Defects:1 Code:MLDDK</title></rect>
+  <rect x="108" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,5) Panels:2 Defects:6 Code:COPTN</title></rect>
+  <rect x="126" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (8,5) Panels:4 Defects:8 Code:MDAD2</title></rect>
+  <rect x="144" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (9,5) Panels:3 Defects:6 Code:MDBRP</title></rect>
+  <rect x="162" y="72" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="180" y="72" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="198" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (12,5) Panels:3 Defects:5 Code:MOPTN</title></rect>
+  <rect x="216" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (13,5) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="234" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (14,5) Panels:2 Defects:3 Code:MDBRP</title></rect>
+  <rect x="252" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (15,5) Panels:1 Defects:1 Code:COPTN</title></rect>
+  <rect x="270" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (16,5) Panels:2 Defects:4 Code:COPTN</title></rect>
+  <rect x="288" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.60" stroke="#ffffff" stroke-width="1.5"><title>Cell (17,5) Panels:12 Defects:26 Code:COPTN</title></rect>
+  <rect x="306" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (18,5) Panels:2 Defects:2 Code:MDBRP</title></rect>
+  <rect x="324" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (19,5) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="342" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (20,5) Panels:2 Defects:2 Code:MBWST</title></rect>
+  <rect x="360" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (21,5) Panels:1 Defects:1 Code:COPTN</title></rect>
+  <rect x="378" y="72" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="72" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="414" y="72" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="432" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (25,5) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="450" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (26,5) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="468" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,5) Panels:2 Defects:3 Code:MOPTN</title></rect>
+  <rect x="486" y="72" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (29,5) Panels:1 Defects:3 Code:MBSCT</title></rect>
+  <rect x="522" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (30,5) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="540" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (31,5) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="558" y="72" width="18" height="18" fill="#38bdf8" fill-opacity="0.56" stroke="#ffffff" stroke-width="1.5"><title>Cell (32,5) Panels:10 Defects:10 Code:COPTN</title></rect>
+  <rect x="0" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,6) Panels:4 Defects:7 Code:MBDRY</title></rect>
+  <rect x="18" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (2,6) Panels:1 Defects:2 Code:MPPTC</title></rect>
+  <rect x="36" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="54" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (4,6) Panels:4 Defects:6 Code:MOPTN</title></rect>
+  <rect x="72" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (5,6) Panels:3 Defects:3 Code:MOPTN</title></rect>
+  <rect x="90" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,6) Panels:1 Defects:1 Code:MDAD2</title></rect>
+  <rect x="108" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,6) Panels:1 Defects:1 Code:MDAD2</title></rect>
+  <rect x="126" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (8,6) Panels:1 Defects:5 Code:MDAD2</title></rect>
+  <rect x="144" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (9,6) Panels:2 Defects:4 Code:MDBRP</title></rect>
+  <rect x="162" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (10,6) Panels:3 Defects:3 Code:MDAD2</title></rect>
+  <rect x="180" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,6) Panels:1 Defects:1 Code:MOPTN</title></rect>
+  <rect x="198" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (12,6) Panels:3 Defects:3 Code:MDBRP</title></rect>
+  <rect x="216" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="234" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (14,6) Panels:4 Defects:6 Code:MDBRP</title></rect>
+  <rect x="252" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (15,6) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="270" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (16,6) Panels:2 Defects:4 Code:MDBRP</title></rect>
+  <rect x="288" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (17,6) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="306" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (18,6) Panels:3 Defects:3 Code:MBSCT</title></rect>
+  <rect x="324" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="342" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (20,6) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="360" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (21,6) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="378" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (22,6) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="396" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="414" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="432" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (25,6) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="450" y="90" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (26,6) Panels:3 Defects:5 Code:MBSCT</title></rect>
+  <rect x="468" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="486" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="90" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,7) Panels:4 Defects:11 Code:MBDRY</title></rect>
+  <rect x="18" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (2,7) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="36" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (3,7) Panels:1 Defects:2 Code:MPPTC</title></rect>
+  <rect x="54" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (4,7) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="72" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="90" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="108" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,7) Panels:1 Defects:2 Code:MDDPT</title></rect>
+  <rect x="126" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (8,7) Panels:3 Defects:11 Code:MDAD2</title></rect>
+  <rect x="144" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (9,7) Panels:2 Defects:3 Code:MBWST</title></rect>
+  <rect x="162" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (10,7) Panels:2 Defects:5 Code:MDAD2</title></rect>
+  <rect x="180" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (11,7) Panels:3 Defects:5 Code:MDBRP</title></rect>
+  <rect x="198" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="216" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (13,7) Panels:4 Defects:5 Code:MBSCT</title></rect>
+  <rect x="234" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (14,7) Panels:3 Defects:3 Code:MOPTN</title></rect>
+  <rect x="252" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="270" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (16,7) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="288" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="306" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (18,7) Panels:1 Defects:2 Code:MPPTC</title></rect>
+  <rect x="324" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (19,7) Panels:4 Defects:7 Code:MOPTN</title></rect>
+  <rect x="342" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (20,7) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="360" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (21,7) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="378" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="414" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="432" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (25,7) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="450" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (26,7) Panels:2 Defects:6 Code:MOPTN</title></rect>
+  <rect x="468" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="486" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="108" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="108" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (32,7) Panels:2 Defects:2 Code:COPTN</title></rect>
+  <rect x="0" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,8) Panels:4 Defects:8 Code:MBDRY</title></rect>
+  <rect x="18" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (2,8) Panels:2 Defects:2 Code:MLDDK</title></rect>
+  <rect x="36" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (3,8) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="54" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (4,8) Panels:2 Defects:2 Code:MLDBT</title></rect>
+  <rect x="72" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (5,8) Panels:1 Defects:1 Code:MOPTN</title></rect>
+  <rect x="90" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,8) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="108" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (7,8) Panels:5 Defects:7 Code:MPPTC</title></rect>
+  <rect x="126" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (8,8) Panels:3 Defects:4 Code:MBDRY</title></rect>
+  <rect x="144" y="126" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="162" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (10,8) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="180" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,8) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="198" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (12,8) Panels:3 Defects:3 Code:MDBRP</title></rect>
+  <rect x="216" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (13,8) Panels:2 Defects:4 Code:MDDPT</title></rect>
+  <rect x="234" y="126" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="252" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (15,8) Panels:1 Defects:1 Code:MLDDK</title></rect>
+  <rect x="270" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (16,8) Panels:2 Defects:3 Code:MFRLS</title></rect>
+  <rect x="288" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (17,8) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="306" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (18,8) Panels:2 Defects:3 Code:MPPTC</title></rect>
+  <rect x="324" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (19,8) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="342" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (20,8) Panels:1 Defects:1 Code:MDBRP</title></rect>
+  <rect x="360" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (21,8) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="378" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (22,8) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="396" y="126" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="414" y="126" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="432" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (25,8) Panels:4 Defects:5 Code:MBSCT</title></rect>
+  <rect x="450" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (26,8) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="468" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,8) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="486" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (28,8) Panels:1 Defects:1 Code:MOPTN</title></rect>
+  <rect x="504" y="126" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (29,8) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="522" y="126" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="126" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="126" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.50" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,9) Panels:7 Defects:15 Code:MBDRY</title></rect>
+  <rect x="18" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (2,9) Panels:3 Defects:3 Code:MOPTN</title></rect>
+  <rect x="36" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (3,9) Panels:3 Defects:6 Code:MDBRP</title></rect>
+  <rect x="54" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (4,9) Panels:3 Defects:6 Code:MDDPT</title></rect>
+  <rect x="72" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (5,9) Panels:2 Defects:4 Code:MDDPT</title></rect>
+  <rect x="90" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (6,9) Panels:3 Defects:9 Code:MOPTN</title></rect>
+  <rect x="108" y="144" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="126" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (8,9) Panels:3 Defects:5 Code:COPTN</title></rect>
+  <rect x="144" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (9,9) Panels:2 Defects:4 Code:MDBRP</title></rect>
+  <rect x="162" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (10,9) Panels:1 Defects:3 Code:MDBRP</title></rect>
+  <rect x="180" y="144" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="198" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (12,9) Panels:3 Defects:4 Code:MDBRP</title></rect>
+  <rect x="216" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (13,9) Panels:3 Defects:4 Code:MOPTN</title></rect>
+  <rect x="234" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (14,9) Panels:2 Defects:5 Code:MBSCT</title></rect>
+  <rect x="252" y="144" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="270" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (16,9) Panels:4 Defects:6 Code:MFRLS</title></rect>
+  <rect x="288" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (17,9) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="306" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (18,9) Panels:1 Defects:3 Code:MFGLS</title></rect>
+  <rect x="324" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (19,9) Panels:3 Defects:3 Code:MBSCT</title></rect>
+  <rect x="342" y="144" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="360" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (21,9) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="378" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (22,9) Panels:2 Defects:2 Code:MOPTN</title></rect>
+  <rect x="396" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (23,9) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="414" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (24,9) Panels:2 Defects:2 Code:MLDBT</title></rect>
+  <rect x="432" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (25,9) Panels:1 Defects:2 Code:MDDPT</title></rect>
+  <rect x="450" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (26,9) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="468" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,9) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="486" y="144" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="144" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="144" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="144" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="144" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (32,9) Panels:1 Defects:1 Code:MFGLS</title></rect>
+  <rect x="0" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,10) Panels:4 Defects:10 Code:MBDRY</title></rect>
+  <rect x="18" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="36" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="54" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (4,10) Panels:2 Defects:2 Code:MLDDK</title></rect>
+  <rect x="72" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="90" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (6,10) Panels:3 Defects:5 Code:MDDPT</title></rect>
+  <rect x="108" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="126" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.54" stroke="#ffffff" stroke-width="1.5"><title>Cell (8,10) Panels:9 Defects:19 Code:COPTN</title></rect>
+  <rect x="144" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (9,10) Panels:1 Defects:2 Code:COPTN</title></rect>
+  <rect x="162" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="180" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,10) Panels:1 Defects:1 Code:MPPTC</title></rect>
+  <rect x="198" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (12,10) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="216" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (13,10) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="234" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="252" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="270" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (16,10) Panels:2 Defects:2 Code:MLDDK</title></rect>
+  <rect x="288" y="162" width="18" height="18" fill="#f59e0b" fill-opacity="0.81" stroke="#ffffff" stroke-width="1.5"><title>Cell (17,10) Panels:22 Defects:22 Code:COPTN</title></rect>
+  <rect x="306" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (18,10) Panels:2 Defects:3 Code:MDBRP</title></rect>
+  <rect x="324" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (19,10) Panels:1 Defects:4 Code:MBSCT</title></rect>
+  <rect x="342" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (20,10) Panels:3 Defects:3 Code:MBSCT</title></rect>
+  <rect x="360" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (21,10) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="378" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (23,10) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="414" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (24,10) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="432" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (25,10) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="450" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="468" y="162" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,10) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="486" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="162" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,11) Panels:3 Defects:11 Code:MBDRY</title></rect>
+  <rect x="18" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (2,11) Panels:1 Defects:1 Code:MLDDK</title></rect>
+  <rect x="36" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (3,11) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="54" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (4,11) Panels:2 Defects:6 Code:MDBRP</title></rect>
+  <rect x="72" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="90" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.56" stroke="#ffffff" stroke-width="1.5"><title>Cell (6,11) Panels:10 Defects:12 Code:MBWST</title></rect>
+  <rect x="108" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,11) Panels:2 Defects:4 Code:MDDPT</title></rect>
+  <rect x="126" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="144" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="162" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="180" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,11) Panels:1 Defects:1 Code:MDBRP</title></rect>
+  <rect x="198" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (12,11) Panels:1 Defects:3 Code:MDBRP</title></rect>
+  <rect x="216" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="234" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (14,11) Panels:1 Defects:3 Code:MDDPT</title></rect>
+  <rect x="252" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (15,11) Panels:1 Defects:1 Code:MOPTN</title></rect>
+  <rect x="270" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (16,11) Panels:1 Defects:1 Code:MFRLS</title></rect>
+  <rect x="288" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="306" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (18,11) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="324" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (19,11) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="342" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="360" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (21,11) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="378" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="180" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (23,11) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="414" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="432" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="450" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="468" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="486" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="180" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,12) Panels:4 Defects:10 Code:MFBML</title></rect>
+  <rect x="18" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (2,12) Panels:1 Defects:1 Code:MFRLS</title></rect>
+  <rect x="36" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (3,12) Panels:2 Defects:3 Code:MDDPT</title></rect>
+  <rect x="54" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (4,12) Panels:3 Defects:3 Code:MOPTN</title></rect>
+  <rect x="72" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (5,12) Panels:1 Defects:1 Code:MBWST</title></rect>
+  <rect x="90" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="108" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,12) Panels:1 Defects:1 Code:MOPTN</title></rect>
+  <rect x="126" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (8,12) Panels:2 Defects:4 Code:MDDPT</title></rect>
+  <rect x="144" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="162" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="180" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="198" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (12,12) Panels:1 Defects:4 Code:MDBRP</title></rect>
+  <rect x="216" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="234" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (14,12) Panels:3 Defects:12 Code:MDBRP</title></rect>
+  <rect x="252" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="270" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (16,12) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="288" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="306" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (18,12) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="324" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (19,12) Panels:3 Defects:3 Code:MBSCT</title></rect>
+  <rect x="342" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (20,12) Panels:2 Defects:2 Code:MBDRY</title></rect>
+  <rect x="360" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="378" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (23,12) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="414" y="198" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (24,12) Panels:3 Defects:3 Code:MBSCT</title></rect>
+  <rect x="432" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="450" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="468" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="486" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="198" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,13) Panels:3 Defects:8 Code:MBDRY</title></rect>
+  <rect x="18" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (2,13) Panels:1 Defects:1 Code:MDWBP</title></rect>
+  <rect x="36" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (3,13) Panels:1 Defects:1 Code:MBWST</title></rect>
+  <rect x="54" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (4,13) Panels:1 Defects:1 Code:MDBRP</title></rect>
+  <rect x="72" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="90" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="108" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="126" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (8,13) Panels:4 Defects:8 Code:MDBRP</title></rect>
+  <rect x="144" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="162" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="180" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="198" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (12,13) Panels:1 Defects:2 Code:MDBRP</title></rect>
+  <rect x="216" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (13,13) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="234" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="252" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="270" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (16,13) Panels:1 Defects:2 Code:MBSCT</title></rect>
+  <rect x="288" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="306" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (18,13) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="324" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (19,13) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="342" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="360" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (21,13) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="378" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="414" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (24,13) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="432" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (25,13) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="450" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="468" y="216" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,13) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="486" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="216" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,14) Panels:3 Defects:6 Code:MFBML</title></rect>
+  <rect x="18" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (2,14) Panels:1 Defects:1 Code:MDBRP</title></rect>
+  <rect x="36" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="54" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="72" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (5,14) Panels:3 Defects:5 Code:MDBRP</title></rect>
+  <rect x="90" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,14) Panels:2 Defects:2 Code:MBWST</title></rect>
+  <rect x="108" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,14) Panels:1 Defects:1 Code:MLDDK</title></rect>
+  <rect x="126" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="144" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (9,14) Panels:1 Defects:3 Code:MOPTN</title></rect>
+  <rect x="162" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="180" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,14) Panels:1 Defects:2 Code:MDBRP</title></rect>
+  <rect x="198" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="216" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (13,14) Panels:1 Defects:1 Code:MOPTN</title></rect>
+  <rect x="234" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="252" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (15,14) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="270" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="288" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (17,14) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="306" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="324" y="234" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (19,14) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="342" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="360" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="378" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="414" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="432" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="450" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="468" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="486" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="234" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,15) Panels:4 Defects:6 Code:MOPTN</title></rect>
+  <rect x="18" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="36" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="54" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (4,15) Panels:2 Defects:2 Code:MDBRP</title></rect>
+  <rect x="72" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (5,15) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="90" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,15) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="108" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (7,15) Panels:3 Defects:3 Code:MBSCT</title></rect>
+  <rect x="126" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (8,15) Panels:5 Defects:5 Code:MBSCT</title></rect>
+  <rect x="144" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (9,15) Panels:1 Defects:2 Code:MDDPT</title></rect>
+  <rect x="162" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (10,15) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="180" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="198" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (12,15) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="216" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (13,15) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="234" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (14,15) Panels:3 Defects:3 Code:MBSCT</title></rect>
+  <rect x="252" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (15,15) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="270" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="288" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (17,15) Panels:1 Defects:2 Code:MOPTN</title></rect>
+  <rect x="306" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="324" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="342" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="360" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="378" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="414" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="432" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="450" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="468" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,15) Panels:1 Defects:2 Code:MBSCT</title></rect>
+  <rect x="486" y="252" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (28,15) Panels:2 Defects:3 Code:MBSCT</title></rect>
+  <rect x="504" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="252" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (1,16) Panels:2 Defects:5 Code:MFGLS</title></rect>
+  <rect x="18" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (2,16) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="36" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (3,16) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="54" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="72" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (5,16) Panels:3 Defects:4 Code:MDBRP</title></rect>
+  <rect x="90" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,16) Panels:2 Defects:2 Code:COPTN</title></rect>
+  <rect x="108" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,16) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="126" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.50" stroke="#ffffff" stroke-width="1.5"><title>Cell (8,16) Panels:7 Defects:8 Code:MBSCT</title></rect>
+  <rect x="144" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (9,16) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="162" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (10,16) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="180" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,16) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="198" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="216" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (13,16) Panels:2 Defects:2 Code:MBSCT</title></rect>
+  <rect x="234" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (14,16) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="252" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="270" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (16,16) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="288" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="306" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="324" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (19,16) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="342" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="360" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="378" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (23,16) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="414" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="432" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="450" y="270" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (26,16) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="468" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="486" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="522" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="540" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="270" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,17) Panels:3 Defects:5 Code:MDBRP</title></rect>
+  <rect x="18" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="36" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (3,17) Panels:3 Defects:3 Code:MBSCT</title></rect>
+  <rect x="54" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (4,17) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="72" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="90" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,17) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="108" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,17) Panels:2 Defects:3 Code:MOPTN</title></rect>
+  <rect x="126" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (8,17) Panels:2 Defects:6 Code:MOPTN</title></rect>
+  <rect x="144" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="162" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (10,17) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="180" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,17) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="198" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="216" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="234" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="252" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (15,17) Panels:2 Defects:2 Code:MOPTN</title></rect>
+  <rect x="270" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="288" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="306" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="324" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="342" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="360" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="378" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="396" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (23,17) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="414" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (24,17) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="432" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (25,17) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="450" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (26,17) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="468" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,17) Panels:1 Defects:2 Code:MBDRY</title></rect>
+  <rect x="486" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (28,17) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="504" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (29,17) Panels:1 Defects:1 Code:MBSCT</title></rect>
+  <rect x="522" y="288" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (30,17) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="540" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="558" y="288" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="0" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (1,18) Panels:3 Defects:6 Code:MDDPT</title></rect>
+  <rect x="18" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (2,18) Panels:2 Defects:2 Code:MOPTN</title></rect>
+  <rect x="36" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (3,18) Panels:5 Defects:5 Code:COPTN</title></rect>
+  <rect x="54" y="306" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="72" y="306" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="90" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (6,18) Panels:2 Defects:2 Code:MDDPT</title></rect>
+  <rect x="108" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (7,18) Panels:1 Defects:3 Code:MOPTN</title></rect>
+  <rect x="126" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (8,18) Panels:1 Defects:4 Code:MPPTC</title></rect>
+  <rect x="144" y="306" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="162" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (10,18) Panels:1 Defects:1 Code:MDDPT</title></rect>
+  <rect x="180" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (11,18) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="198" y="306" width="18" height="18" fill="#f59e0b" fill-opacity="0.83" stroke="#ffffff" stroke-width="1.5"><title>Cell (12,18) Panels:23 Defects:23 Code:MBDRY</title></rect>
+  <rect x="216" y="306" width="18" height="18" fill="#ef4444" fill-opacity="1.00" stroke="#ffffff" stroke-width="1.5"><title>Cell (13,18) Panels:31 Defects:31 Code:MBDRY</title></rect>
+  <rect x="234" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.56" stroke="#ffffff" stroke-width="1.5"><title>Cell (14,18) Panels:10 Defects:10 Code:MBDRY</title></rect>
+  <rect x="252" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.50" stroke="#ffffff" stroke-width="1.5"><title>Cell (15,18) Panels:7 Defects:7 Code:MBDRY</title></rect>
+  <rect x="270" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.52" stroke="#ffffff" stroke-width="1.5"><title>Cell (16,18) Panels:8 Defects:8 Code:MBDRY</title></rect>
+  <rect x="288" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.60" stroke="#ffffff" stroke-width="1.5"><title>Cell (17,18) Panels:12 Defects:12 Code:MBDRY</title></rect>
+  <rect x="306" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (18,18) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="324" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.52" stroke="#ffffff" stroke-width="1.5"><title>Cell (19,18) Panels:8 Defects:8 Code:MBDRY</title></rect>
+  <rect x="342" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (20,18) Panels:3 Defects:3 Code:MBDRY</title></rect>
+  <rect x="360" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (21,18) Panels:3 Defects:3 Code:MBDRY</title></rect>
+  <rect x="378" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (22,18) Panels:4 Defects:4 Code:MBDRY</title></rect>
+  <rect x="396" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (23,18) Panels:4 Defects:4 Code:MBDRY</title></rect>
+  <rect x="414" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (24,18) Panels:4 Defects:4 Code:MBDRY</title></rect>
+  <rect x="432" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (25,18) Panels:4 Defects:4 Code:MBDRY</title></rect>
+  <rect x="450" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (26,18) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="468" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (27,18) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="486" y="306" width="18" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <rect x="504" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (29,18) Panels:1 Defects:1 Code:MBDRY</title></rect>
+  <rect x="522" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5"><title>Cell (30,18) Panels:5 Defects:5 Code:MBDRY</title></rect>
+  <rect x="540" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.45" stroke="#0f172a" stroke-width="1"><title>Cell (31,18) Panels:2 Defects:2 Code:MBDRY</title></rect>
+  <rect x="558" y="306" width="18" height="18" fill="#38bdf8" fill-opacity="0.62" stroke="#ffffff" stroke-width="1.5"><title>Cell (32,18) Panels:13 Defects:13 Code:MBDRY</title></rect>
+</svg>
+</section>
+<section class="card section-gap">
+  <h2>Machine Yield Breakdown</h2>
+  <table><thead><tr>
+    <th>Machine</th><th class="num">Total</th><th class="num">OK</th><th class="num">NG</th><th class="num">FPY %</th><th class="num">NG %</th><th class="num">XY/Lv</th><th class="num">Power ON</th><th class="num">Power OFF</th><th class="num">Flicker</th>
+  </tr></thead><tbody>
+  <tr><td><strong>MMAPI110</strong></td><td class="num">1,653</td><td class="num ok-text">1,653</td><td class="num ng-text">0</td><td class="num">100.00%</td><td class="num">0.00%</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td><strong>MMAPI120</strong></td><td class="num">1,654</td><td class="num ok-text">1,652</td><td class="num ng-text">2</td><td class="num">99.88%</td><td class="num">0.12%</td><td class="num">2</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+  </tbody></table>
+</section>
+<section class="card section-gap">
+  <h2>Top 15 Defect PMNTs</h2>
+  <table><thead><tr>
+    <th>#</th><th>PMNT</th><th>Group</th><th class="num">Count</th><th class="num">%</th><th class="num">Cumulative %</th>
+  </tr></thead><tbody>
+  <tr><td>1</td><td>PMNT1008B</td><td>B</td><td class="num">1</td><td class="num">50.00%</td><td class="num">50.00%</td></tr>
+  <tr><td>2</td><td>PMNT1030B</td><td>B</td><td class="num">1</td><td class="num">50.00%</td><td class="num">100.00%</td></tr>
+  </tbody></table>
+</section>
+<section class="card section-gap">
+  <h2>Recent NG Panels (2 / 2)</h2>
+  <table><thead><tr>
+    <th>Time</th><th>Machine</th><th>PMNT</th><th>Panel</th><th>BLU</th><th>Errors</th><th>AOI</th>
+  </tr></thead><tbody>
+  <tr><td>2026-12-10 16:33:58</td><td>MMAPI120</td><td>PMNT1030B</td><td>TL6A2582S0AB</td><td>38C123800001P8M6CA102976MYHW000</td><td class="ng-text">XYLV</td><td>MBDRY</td></tr>
+  <tr><td>2026-12-10 09:20:40</td><td>MMAPI120</td><td>PMNT1008B</td><td>TL694066U0CA</td><td>38C123800001P8M6CA100297MYHW000</td><td class="ng-text">XYLV</td><td>MFFFO</td></tr>
+  </tbody></table>
+</section>
+</div>
+</body>
+</html>

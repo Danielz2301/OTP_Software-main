@@ -19,6 +19,7 @@ public sealed class WpfDialogService : IDialogService
 {
     private readonly TrackedWindowSlot<ShiftHeatmapWindow> _shiftHeatmapSlot = new();
     private readonly TrackedWindowSlot<ErrorTrendChartWindow> _errorTrendChartSlot = new();
+    private readonly TrackedWindowSlot<SystemHealthWindow> _systemHealthSlot = new();
 
     public string? ShowOpenFileDialog(string title, string filter, string? initialDirectory = null)
     {
@@ -152,7 +153,32 @@ public sealed class WpfDialogService : IDialogService
         Func<DisplayRowViewModel, Task>? openImageFolderAsync,
         Func<DisplayRowViewModel, CancellationToken, Task<MesDetailLoadPayload?>>? mesFallbackLoaderAsync,
         ILocalizationService? localizationService,
-        Func<DisplayRowViewModel, Action<string, DialogMessageSeverity>?, CancellationToken, Task>? openImageFolderWithFeedbackAsync)
+        Func<DisplayRowViewModel, Action<string, DialogMessageSeverity>?, CancellationToken, Task>? openImageFolderWithFeedbackAsync) =>
+        ShowMesDetailDialog(
+            item,
+            details,
+            mesLogPath,
+            backgroundMonitor,
+            cameraConfigs,
+            defectDictionary,
+            openImageFolderAsync,
+            mesFallbackLoaderAsync,
+            localizationService,
+            openImageFolderWithFeedbackAsync,
+            openImageFolderSideWithFeedbackAsync: null);
+
+    public void ShowMesDetailDialog(
+        DisplayRowViewModel item,
+        IReadOnlyList<MesPanelDetailRecord> details,
+        string mesLogPath,
+        BackgroundMonitorService? backgroundMonitor,
+        IReadOnlyList<CameraImageConfig>? cameraConfigs,
+        IAoiDefectDictionaryService? defectDictionary,
+        Func<DisplayRowViewModel, Task>? openImageFolderAsync,
+        Func<DisplayRowViewModel, CancellationToken, Task<MesDetailLoadPayload?>>? mesFallbackLoaderAsync,
+        ILocalizationService? localizationService,
+        Func<DisplayRowViewModel, Action<string, DialogMessageSeverity>?, CancellationToken, Task>? openImageFolderWithFeedbackAsync,
+        Func<DisplayRowViewModel, CameraTargetSide, Action<string, DialogMessageSeverity>?, CancellationToken, Task>? openImageFolderSideWithFeedbackAsync)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(details);
@@ -171,7 +197,8 @@ public sealed class WpfDialogService : IDialogService
             defectDictionary: defectDictionary,
             openImageFolderAsync: openImageFolderAsync,
             mesFallbackLoaderAsync: mesFallbackLoaderAsync,
-            openImageFolderWithFeedbackAsync: openImageFolderWithFeedbackAsync);
+            openImageFolderWithFeedbackAsync: openImageFolderWithFeedbackAsync,
+            openImageFolderSideWithFeedbackAsync: openImageFolderSideWithFeedbackAsync);
         var win = new MesDetailWindow(vm);
         if (_shiftHeatmapSlot.Window is { IsVisible: true, IsActive: true } heatmapOwner)
         {
@@ -212,6 +239,22 @@ public sealed class WpfDialogService : IDialogService
 
         _errorTrendChartSlot.ClosePreviousIfAny();
         _errorTrendChartSlot.TrackAndShow(new ErrorTrendChartWindow(viewModel));
+    }
+
+    public void ShowSystemHealthWindow(SystemHealthViewModel viewModel)
+    {
+        ArgumentNullException.ThrowIfNull(viewModel);
+        if (Application.Current is null)
+            return;
+
+        if (_systemHealthSlot.TryActivateExisting(viewModel))
+            return;
+
+        _systemHealthSlot.ClosePreviousIfAny();
+        if (viewModel.IsDisposed)
+            return;
+
+        _systemHealthSlot.TrackAndShow(new SystemHealthWindow(viewModel));
     }
 
     /// <summary>

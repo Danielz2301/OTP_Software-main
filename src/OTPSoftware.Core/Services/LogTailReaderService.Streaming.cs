@@ -625,6 +625,7 @@ public sealed partial class LogTailReaderService
                     lines,
                     ref unitFilter,
                     flushIncompleteEofLine: flushIncompleteEofLine,
+                    onProgress: onProgress,
                     cancellationToken: cancellationToken);
 
                 if (lines.Count > 0)
@@ -684,6 +685,8 @@ public sealed partial class LogTailReaderService
             {
                 units.RemoveRange(unitsStartCount, units.Count - unitsStartCount);
             }
+            state.InBlock = false;
+            state.BlockLines.Clear();
             state.Initialized = false;
             state.ErrorText = ex.Message;
             state.LastErrorWasNetworkIo = IsSmbNetworkIoError(ex);
@@ -778,6 +781,7 @@ public sealed partial class LogTailReaderService
                     lines,
                     ref lineFilter,
                     flushIncompleteEofLine: flushIncompleteEofLine,
+                    onProgress: onProgress,
                     cancellationToken: cancellationToken);
 
                 if (lines.Count > 0)
@@ -1029,6 +1033,8 @@ public sealed partial class LogTailReaderService
         ref long remainingBytes,
         bool hasMaxBytes,
         ref Utf8UnitLineFilter unitFilter,
+        Action? onProgress,
+        Action<IReadOnlyList<string>>? onBatchLines,
         CancellationToken cancellationToken,
         out bool drainCompleted,
         out bool hadTransientAccessError,
@@ -1060,7 +1066,7 @@ public sealed partial class LogTailReaderService
         if (archivedNewestFirst.Count == 0)
             return 0;
 
-        var openedArchives = new List<(FileStream Stream, long Length, ulong HeadFp, int HeadLen, string FirstLine, DateTime CreationUtc)>();
+        var openedArchives = new List<(int ArchivedIdx, FileStream Stream, long Length, ulong HeadFp, int HeadLen, string FirstLine, DateTime CreationUtc)>();
         int matchedIdx = -1;
         string? probeError = null;
         bool probeErrorWasNetworkIo = false;
@@ -1091,7 +1097,7 @@ public sealed partial class LogTailReaderService
                         out ulong headFp,
                         out string firstLine);
 
-                    openedArchives.Add((afs, archiveLength, headFp, headLen, firstLine, archiveCreatedUtc));
+                    openedArchives.Add((i, afs, archiveLength, headFp, headLen, firstLine, archiveCreatedUtc));
                     afs = null; // Ownership transferred to openedArchives
 
                     var cur = openedArchives[^1];
@@ -1114,12 +1120,14 @@ public sealed partial class LogTailReaderService
                         break;
                     }
                 }
-                catch (FileNotFoundException)
+                catch (FileNotFoundException ex)
                 {
+                    probeError ??= ex.Message;
                     afs?.Dispose();
                 }
-                catch (DirectoryNotFoundException)
+                catch (DirectoryNotFoundException ex)
                 {
+                    probeError ??= ex.Message;
                     afs?.Dispose();
                 }
                 catch (IOException ex)
@@ -1157,12 +1165,26 @@ public sealed partial class LogTailReaderService
             Utf8UnitLineFilter filterAfterCompleted = unitFilter;
             int lastCompletedIdx = -1;
             long lastCompletedLen = 0;
+            int expectedArchivedIdx = openedArchives[matchedIdx].ArchivedIdx;
             var seenArchives = new HashSet<(int HeadLen, ulong HeadFp, string FirstLine, long Length)>();
 
             for (int idx = matchedIdx; idx >= 0; idx--)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var (archiveFs, initialLength, headFp, headLen, firstLine, archiveCreatedUtc) = openedArchives[idx];
+                var (archivedIdx, archiveFs, initialLength, headFp, headLen, firstLine, archiveCreatedUtc) = openedArchives[idx];
+                if (archivedIdx != expectedArchivedIdx)
+                {
+                    // A newer archive between lastCompletedIdx and this archive failed to open/probe: pause before the gap.
+                    hadTransientAccessError = true;
+                    errorText ??= probeError ?? "Rotated archive could not be opened.";
+                    errorWasNetworkIo |= probeErrorWasNetworkIo;
+                    drainCompleted = false;
+                    AnchorToLastCompletedArchive(
+                        state, lines, openedArchives, drainedCount, lastCompletedIdx, lastCompletedLen,
+                        linesBeforeDrain, linesAfterCompleted, filterAfterCompleted, ref unitFilter);
+                    return drainedCount;
+                }
+                expectedArchivedIdx--;
 
                 var identityKey = (headLen, headFp, firstLine, initialLength);
                 if (!seenArchives.Add(identityKey))
@@ -1190,6 +1212,8 @@ public sealed partial class LogTailReaderService
                             lines,
                             ref unitFilter,
                             flushIncompleteEofLine: true,
+                            onProgress: onProgress,
+                            onBatchLines: onBatchLines,
                             cancellationToken: cancellationToken);
                         if (hasMaxBytes)
                         {
@@ -1216,6 +1240,7 @@ public sealed partial class LogTailReaderService
                     lastCompletedLen = endPos;
                     linesAfterCompleted = lines.Count;
                     filterAfterCompleted = unitFilter;
+                    onProgress?.Invoke();
                 }
                 catch (IOException ex)
                 {
@@ -1229,26 +1254,9 @@ public sealed partial class LogTailReaderService
                         errorWasNetworkIo = true;
                     }
                     drainCompleted = false;
-                    if (drainedCount > 0 && lastCompletedIdx >= 0)
-                    {
-                        if (lines.Count > linesAfterCompleted)
-                        {
-                            lines.RemoveRange(linesAfterCompleted, lines.Count - linesAfterCompleted);
-                        }
-                        unitFilter = filterAfterCompleted;
-                        state.PendingLineBuffer.Clear();
-                        var completed = openedArchives[lastCompletedIdx];
-                        ResetSafeCheckpoint(state);
-                        CaptureFingerprints(completed.Stream, lastCompletedLen, lastCompletedLen, state);
-                        state.Offset = lastCompletedLen;
-                        state.FileLength = lastCompletedLen;
-                        state.CreationUtc = completed.CreationUtc;
-                        state.Initialized = true;
-                    }
-                    else if (lines.Count > linesBeforeDrain)
-                    {
-                        lines.RemoveRange(linesBeforeDrain, lines.Count - linesBeforeDrain);
-                    }
+                    AnchorToLastCompletedArchive(
+                        state, lines, openedArchives, drainedCount, lastCompletedIdx, lastCompletedLen,
+                        linesBeforeDrain, linesAfterCompleted, filterAfterCompleted, ref unitFilter);
                     break;
                 }
                 catch (UnauthorizedAccessException ex)
@@ -1256,28 +1264,23 @@ public sealed partial class LogTailReaderService
                     hadTransientAccessError = true;
                     errorText ??= ex.Message;
                     drainCompleted = false;
-                    if (drainedCount > 0 && lastCompletedIdx >= 0)
-                    {
-                        if (lines.Count > linesAfterCompleted)
-                        {
-                            lines.RemoveRange(linesAfterCompleted, lines.Count - linesAfterCompleted);
-                        }
-                        unitFilter = filterAfterCompleted;
-                        state.PendingLineBuffer.Clear();
-                        var completed = openedArchives[lastCompletedIdx];
-                        ResetSafeCheckpoint(state);
-                        CaptureFingerprints(completed.Stream, lastCompletedLen, lastCompletedLen, state);
-                        state.Offset = lastCompletedLen;
-                        state.FileLength = lastCompletedLen;
-                        state.CreationUtc = completed.CreationUtc;
-                        state.Initialized = true;
-                    }
-                    else if (lines.Count > linesBeforeDrain)
-                    {
-                        lines.RemoveRange(linesBeforeDrain, lines.Count - linesBeforeDrain);
-                    }
+                    AnchorToLastCompletedArchive(
+                        state, lines, openedArchives, drainedCount, lastCompletedIdx, lastCompletedLen,
+                        linesBeforeDrain, linesAfterCompleted, filterAfterCompleted, ref unitFilter);
                     break;
                 }
+            }
+
+            if (drainCompleted && openedArchives[0].ArchivedIdx > 0)
+            {
+                // A newer archive (e.g., *.1.log) failed to open/probe before reaching the active log.
+                hadTransientAccessError = true;
+                errorText ??= probeError ?? "Rotated archive could not be opened.";
+                errorWasNetworkIo |= probeErrorWasNetworkIo;
+                drainCompleted = false;
+                AnchorToLastCompletedArchive(
+                    state, lines, openedArchives, drainedCount, lastCompletedIdx, lastCompletedLen,
+                    linesBeforeDrain, linesAfterCompleted, filterAfterCompleted, ref unitFilter);
             }
 
             return drainedCount;
@@ -1287,6 +1290,45 @@ public sealed partial class LogTailReaderService
             foreach (var item in openedArchives)
             {
                 item.Stream.Dispose();
+            }
+        }
+    }
+
+    private static void AnchorToLastCompletedArchive(
+        LogTailState state,
+        List<string> lines,
+        List<(int ArchivedIdx, FileStream Stream, long Length, ulong HeadFp, int HeadLen, string FirstLine, DateTime CreationUtc)> openedArchives,
+        int drainedCount,
+        int lastCompletedIdx,
+        long lastCompletedLen,
+        int linesBeforeDrain,
+        int linesAfterCompleted,
+        Utf8UnitLineFilter filterAfterCompleted,
+        ref Utf8UnitLineFilter unitFilter)
+    {
+        if (drainedCount > 0 && lastCompletedIdx >= 0)
+        {
+            int safeTrimIdx = Math.Min(linesAfterCompleted, lines.Count);
+            if (lines.Count > safeTrimIdx)
+            {
+                lines.RemoveRange(safeTrimIdx, lines.Count - safeTrimIdx);
+            }
+            unitFilter = filterAfterCompleted;
+            state.PendingLineBuffer.Clear();
+            var completed = openedArchives[lastCompletedIdx];
+            ResetSafeCheckpoint(state);
+            CaptureFingerprints(completed.Stream, lastCompletedLen, lastCompletedLen, state);
+            state.Offset = lastCompletedLen;
+            state.FileLength = lastCompletedLen;
+            state.CreationUtc = completed.CreationUtc;
+            state.Initialized = true;
+        }
+        else
+        {
+            int safeTrimIdx = Math.Min(linesBeforeDrain, lines.Count);
+            if (lines.Count > safeTrimIdx)
+            {
+                lines.RemoveRange(safeTrimIdx, lines.Count - safeTrimIdx);
             }
         }
     }

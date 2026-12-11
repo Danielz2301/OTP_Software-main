@@ -724,6 +724,8 @@ public sealed partial class BackgroundMonitorService
         return result.Records;
     }
 
+    internal void ClearSpcScanCache() => _mesDetailService.ClearSpcScanCache();
+
     internal Task<SpcMesExtractResult> ExtractRecentMesRecordsDetailedAsync(
         IEnumerable<IReadOnlyList<string>> candidateGroups,
         int timeoutSec = 0,

@@ -234,7 +234,9 @@ public sealed class SettingsTuningAndBrushP3Tests : IDisposable
             ChartVisualThreshold = 1,
             MaxRetainedUnits = -50,
             SlidingWindowTrimBatch = 10,
-            HistoryRetentionDays = 0
+            HistoryRetentionDays = 0,
+            ShiftTargetMin = 10,
+            ShiftTargetMax = 5
         }.ClampToSafeBounds();
 
         Assert.Equal(250, belowMin.RealtimePollMs);
@@ -257,6 +259,16 @@ public sealed class SettingsTuningAndBrushP3Tests : IDisposable
         Assert.Equal(0, belowMin.MaxRetainedUnits);
         Assert.Equal(100, belowMin.SlidingWindowTrimBatch);
         Assert.Equal(1, belowMin.HistoryRetentionDays);
+        Assert.Equal(100, belowMin.ShiftTargetMin);
+        Assert.Equal(100, belowMin.ShiftTargetMax);
+
+        var invertedTargets = new TuningOptions
+        {
+            ShiftTargetMin = 4_000,
+            ShiftTargetMax = 2_000
+        }.ClampToSafeBounds();
+        Assert.Equal(4_000, invertedTargets.ShiftTargetMin);
+        Assert.Equal(4_000, invertedTargets.ShiftTargetMax);
 
         var aboveMax = new TuningOptions
         {
@@ -279,7 +291,9 @@ public sealed class SettingsTuningAndBrushP3Tests : IDisposable
             ChartVisualThreshold = 99_999,
             MaxRetainedUnits = 9_999_999,
             SlidingWindowTrimBatch = 999_999,
-            HistoryRetentionDays = 90
+            HistoryRetentionDays = 90,
+            ShiftTargetMin = 9_999_999,
+            ShiftTargetMax = 9_999_999
         }.ClampToSafeBounds();
 
         Assert.Equal(60_000, aboveMax.RealtimePollMs);
@@ -302,6 +316,8 @@ public sealed class SettingsTuningAndBrushP3Tests : IDisposable
         Assert.Equal(2_000_000, aboveMax.MaxRetainedUnits);
         Assert.Equal(100_000, aboveMax.SlidingWindowTrimBatch);
         Assert.Equal(15, aboveMax.HistoryRetentionDays);
+        Assert.Equal(1_000_000, aboveMax.ShiftTargetMin);
+        Assert.Equal(1_000_000, aboveMax.ShiftTargetMax);
 
         // Verify SettingsService parses and clamps "tuning" across JSON branches and preserves defaults on malformed tuning.
         string dir = CreateTempDir();
@@ -341,12 +357,14 @@ public sealed class SettingsTuningAndBrushP3Tests : IDisposable
         Assert.Equal(600, settings.Tuning.CameraHealthTimeoutMs);
         Assert.Equal(0, settings.Tuning.MaxRetainedUnits);
         Assert.Equal(2000, settings.Tuning.SlidingWindowTrimBatch);
+        Assert.Equal(2700, settings.Tuning.ShiftTargetMin);
+        Assert.Equal(3500, settings.Tuning.ShiftTargetMax);
 
         // Verify legacy object machines branch also propagates Tuning.
         string legacyDir = CreateTempDir();
         WriteConfigFile(legacyDir, "settings.json", """
         {
-          "tuning": { "realtimePollMs": 10, "consecutiveNgThreshold": 7 },
+          "tuning": { "realtimePollMs": 10, "consecutiveNgThreshold": 7, "shiftTargetMin": 2900, "shiftTargetMax": 3800 },
           "machines": {
             "EQP_OBJ": { "enabled": true, "logPath": "C:\\Logs\\OTP_1.log" }
           }
@@ -356,6 +374,8 @@ public sealed class SettingsTuningAndBrushP3Tests : IDisposable
         Assert.NotNull(legacySettings.Tuning);
         Assert.Equal(250, legacySettings.Tuning!.RealtimePollMs);
         Assert.Equal(7, legacySettings.Tuning.ConsecutiveNgThreshold);
+        Assert.Equal(2900, legacySettings.Tuning.ShiftTargetMin);
+        Assert.Equal(3800, legacySettings.Tuning.ShiftTargetMax);
 
         // Verify invalid machines section branch also propagates Tuning.
         string invalidMachinesDir = CreateTempDir();
@@ -474,6 +494,73 @@ public sealed class SettingsTuningAndBrushP3Tests : IDisposable
         string configDir = Path.Combine(dir, "config");
         Assert.Empty(Directory.GetFiles(configDir, "*.tmp"));
         Assert.True(File.Exists(Path.Combine(configDir, "user-state.json")));
+    }
+
+    [Fact]
+    public void SettingsService_AllowsCommentsAndTrailingCommasInTuningMesSpecsAndUserState()
+    {
+        string dir = CreateTempDir();
+        WriteConfigFile(dir, "settings.json", """
+        {
+          // Leading comment
+          "mesSpecs": {
+            "White_Lv": {
+              "min": 315,
+              /* trailing comma inside mesSpecs entry */
+              "max": 450,
+            },
+          },
+          "tuning": {
+            // Comment inside tuning
+            "realtimePollMs": 1200,
+            "historyRetentionDays": 7,
+            "consecutiveNgThreshold": 5,
+          },
+          "machines": [
+            {
+              "name": "MMAPI120",
+              "enabled": true,
+              "logPath": "C:\\Logs\\OTP_1.log",
+            },
+          ],
+        }
+        """);
+
+        WriteConfigFile(dir, "user-state.json", """
+        {
+          // Operator edited state file
+          "selectedTab": 0,
+          "autoScroll": false,
+          "soundAlert": false,
+          "language": "vi",
+          "machines": [
+            {
+              "name": "MMAPI120",
+              "logPath": "C:\\Logs\\OTP_1.log",
+              "enabled": false,
+            },
+          ],
+        }
+        """);
+
+        var service = new SettingsService();
+        OtpSettings settings = service.LoadSettings(dir);
+
+        Assert.Null(settings.LoadError);
+        Assert.NotNull(settings.MesSpecs);
+        Assert.Equal(315d, settings.MesSpecs!["White_Lv"].Min);
+        Assert.Equal(450d, settings.MesSpecs["White_Lv"].Max);
+        Assert.NotNull(settings.Tuning);
+        Assert.Equal(1200, settings.Tuning!.RealtimePollMs);
+        Assert.Equal(7, settings.Tuning.HistoryRetentionDays);
+        Assert.Equal(5, settings.Tuning.ConsecutiveNgThreshold);
+
+        UserState userState = service.LoadUserState(dir);
+        Assert.Equal("vi", userState.Language);
+        Assert.False(userState.AutoScroll);
+        Assert.False(userState.SoundAlert);
+        Assert.Single(userState.Machines);
+        Assert.False(userState.Machines[0].Enabled);
     }
 
     [Fact]

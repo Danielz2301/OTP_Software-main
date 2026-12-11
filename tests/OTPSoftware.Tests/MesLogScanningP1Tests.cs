@@ -401,6 +401,41 @@ public sealed class MesLogScanningP1Tests : IDisposable
         Assert.Equal("P_LARGE", winRec.PanelName);
     }
 
+    [Fact]
+    public async Task MesLogScanning_NonXmlRecvLuaThreadLine_DoesNotDropFollowingSendLuaThreadAcrossAllThreeScanners()
+    {
+        string dir = CreateTempDir();
+        string mesPath = Path.Combine(dir, "MES_1.log");
+
+        var sb = new StringBuilder();
+        sb.Append("[2026-11-30 09:59:59] recv[LUATHREAD] OK\n");
+        sb.Append(BuildMesEntry(
+            "[2026-11-30 10:00:00] send[LUATHREAD] ",
+            "P_AFTER_NONXML_RECV",
+            "[White_Lv=345]"));
+        File.WriteAllText(mesPath, sb.ToString(), Encoding.UTF8);
+
+        var sut = new MesDetailService();
+
+        IReadOnlyList<MesPanelDetailRecord> detail =
+            await sut.FindMesPanelDetailsAsync(mesPath, "P_AFTER_NONXML_RECV", machine: "EQP-1");
+        MesPanelDetailRecord detailRec = Assert.Single(detail);
+        Assert.Equal("[White_Lv=345]", detailRec.OtpDefectValue);
+
+        IReadOnlyList<MesPanelDetailRecord> recent =
+            sut.ExtractRecentPanelRecords(mesPath, machine: "EQP-1");
+        MesPanelDetailRecord recentRec = Assert.Single(recent);
+        Assert.Equal("P_AFTER_NONXML_RECV", recentRec.PanelName);
+
+        IReadOnlyList<MesPanelDetailRecord> windowed = sut.ExtractPanelRecordsInWindow(
+            mesPath,
+            new DateTime(2026, 11, 30, 9, 59, 0),
+            new DateTime(2026, 11, 30, 10, 1, 0),
+            machine: "EQP-1");
+        MesPanelDetailRecord winRec = Assert.Single(windowed);
+        Assert.Equal("P_AFTER_NONXML_RECV", winRec.PanelName);
+    }
+
     private sealed class ThrowingPanelHistoryStore(Func<Exception> exceptionFactory) : IHistoryStore
     {
         private int _queryCallCount;

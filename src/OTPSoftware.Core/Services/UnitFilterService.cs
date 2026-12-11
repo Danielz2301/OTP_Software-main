@@ -1,6 +1,7 @@
 namespace OTPSoftware.Core.Services;
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
 using OTPSoftware.Core.Display;
@@ -65,6 +66,76 @@ public sealed class UnitFilterService(IReadOnlyList<MachineConfig>? machines = n
 
         return sourceName;
     }
+    private static readonly char[] PmntSeparatorChars = [',', ';', ' ', '\t', '\r', '\n'];
+    private static readonly SearchValues<char> PmntDelimiterSearchValues = SearchValues.Create(",; \t\r\n");
+
+    /// <summary>
+    /// Splits a multi-PMNT filter input (comma, semicolon, whitespace, or newline delimited)
+    /// into distinct non-empty search tokens preserving first-seen order.
+    /// </summary>
+    public static string[] ParsePmntTokens(string? pattern)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+            return [];
+
+        if (pattern.AsSpan().IndexOfAny(PmntDelimiterSearchValues) < 0)
+            return [pattern];
+
+        string[] rawTokens = pattern.Split(
+            PmntSeparatorChars,
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (rawTokens.Length <= 1)
+            return rawTokens;
+
+        var unique = new List<string>(rawTokens.Length);
+        var seen = new HashSet<string>(rawTokens.Length, StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < rawTokens.Length; i++)
+        {
+            if (seen.Add(rawTokens[i]))
+            {
+                unique.Add(rawTokens[i]);
+            }
+        }
+
+        return unique.Count == rawTokens.Length ? rawTokens : [.. unique];
+    }
+
+    /// <summary>
+    /// Evaluates OR-semantics case-insensitive substring matching against pre-parsed PMNT tokens.
+    /// </summary>
+    public static bool MatchesPmntTokens(string? pmnt, ReadOnlySpan<string> tokens)
+    {
+        if (tokens.IsEmpty)
+            return true;
+
+        if (string.IsNullOrEmpty(pmnt))
+            return false;
+
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            if (pmnt.Contains(tokens[i], StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Evaluates single or multi-PMNT lot filter criteria (<c>PMNT1A, PMNT2B</c>) with OR semantics.
+    /// </summary>
+    public static bool MatchesPmntPattern(string? pmnt, string? pattern)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+            return true;
+
+        if (pattern.AsSpan().IndexOfAny(PmntDelimiterSearchValues) < 0)
+            return !string.IsNullOrEmpty(pmnt) && pmnt.Contains(pattern, StringComparison.OrdinalIgnoreCase);
+
+        string[] tokens = ParsePmntTokens(pattern);
+        return MatchesPmntTokens(pmnt, tokens);
+    }
+
     public bool TextContains(string? text, string? pattern)
     {
         if (string.IsNullOrEmpty(pattern))
@@ -129,7 +200,7 @@ public sealed class UnitFilterService(IReadOnlyList<MachineConfig>? machines = n
             return false;
         }
 
-        if (!TextContains(unit.Pmnt, spec.PmntPattern))
+        if (!MatchesPmntPattern(unit.Pmnt, spec.PmntPattern))
         {
             return false;
         }

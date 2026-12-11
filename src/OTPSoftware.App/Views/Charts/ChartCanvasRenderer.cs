@@ -1572,7 +1572,16 @@ public sealed class ChartCanvasRenderer
         // 3. Stacked Bars per hour bucket
         int n = hourlyData.Buckets.Count;
         double slotW = plotW / n;
-        double barW = Math.Max(12.0, Math.Min(44.0, slotW * 0.65));
+        double barW = Math.Min(Math.Max(2.0, Math.Min(44.0, slotW * 0.72)), Math.Max(1.0, slotW * 0.85));
+        double barCorner = Math.Min(4.0, barW * 0.35);
+        double maxTickWidth = CreateFormattedText(hourlyData.Buckets[0].HourLabel, TextMutedBrush, 10.5, FontWeights.Normal, pixelsPerDip).Width;
+        if (n > 1)
+        {
+            double lastW = CreateFormattedText(hourlyData.Buckets[n - 1].HourLabel, TextMutedBrush, 10.5, FontWeights.Normal, pixelsPerDip).Width;
+            maxTickWidth = Math.Max(maxTickWidth, lastW);
+        }
+        int labelStep = Math.Max(1, (int)Math.Ceiling((maxTickWidth + 14.0) / Math.Max(1.0, slotW)));
+        bool showDenseLabels = slotW >= 24.0;
         var ratePoints = new List<Point>(n);
 
         for (int i = 0; i < n; i++)
@@ -1585,17 +1594,17 @@ public sealed class ChartCanvasRenderer
             double okTop = padTop + plotH - okH;
             if (okH > 0)
             {
-                dc.DrawRoundedRectangle(OkBrush, null, new Rect(barLeft, okTop, barW, okH), 4.0, 4.0);
+                dc.DrawRoundedRectangle(OkBrush, null, new Rect(barLeft, okTop, barW, okH), barCorner, barCorner);
             }
 
             double ngH = (b.NgCount / (double)axisMaxY) * plotH;
             double ngTop = okTop - ngH;
             if (ngH > 0)
             {
-                dc.DrawRoundedRectangle(NgBrush, null, new Rect(barLeft, ngTop, barW, ngH), 4.0, 4.0);
+                dc.DrawRoundedRectangle(NgBrush, null, new Rect(barLeft, ngTop, barW, ngH), barCorner, barCorner);
             }
 
-            if (b.TotalCount > 0)
+            if (showDenseLabels && b.TotalCount > 0)
             {
                 var totalFt = CreateFormattedText(
                     b.TotalCount.ToString(CultureInfo.InvariantCulture),
@@ -1610,8 +1619,11 @@ public sealed class ChartCanvasRenderer
                         Math.Max(padTop - totalFt.Height - 2.0, ngTop - totalFt.Height - 2.0)));
             }
 
-            var xFt = CreateFormattedText(b.HourLabel, TextMutedBrush, 10.5, FontWeights.Normal, pixelsPerDip);
-            dc.DrawText(xFt, new Point(slotCenter - (xFt.Width / 2.0), padTop + plotH + 8.0));
+            if (i % labelStep == 0)
+            {
+                var xFt = CreateFormattedText(b.HourLabel, TextMutedBrush, 10.5, FontWeights.Normal, pixelsPerDip);
+                dc.DrawText(xFt, new Point(slotCenter - (xFt.Width / 2.0), padTop + plotH + 8.0));
+            }
 
             if (b.TotalCount > 0)
             {
@@ -1639,6 +1651,8 @@ public sealed class ChartCanvasRenderer
 
         // 5. Draw NG Rate Nodes and % badges
         int activeIdx = 0;
+        double nodeRadius = slotW >= 16.0 ? 4.0 : 2.2;
+        bool drawNodes = slotW >= 6.0;
         for (int i = 0; i < n; i++)
         {
             var b = hourlyData.Buckets[i];
@@ -1646,9 +1660,12 @@ public sealed class ChartCanvasRenderer
 
             var pt = ratePoints[activeIdx++];
             var nodeBrush = b.NgRatePercent > 2.0 ? NgBrush : GoldBrush;
-            dc.DrawEllipse(nodeBrush, NodeStrokePen, pt, 4.0, 4.0);
+            if (drawNodes)
+            {
+                dc.DrawEllipse(nodeBrush, NodeStrokePen, pt, nodeRadius, nodeRadius);
+            }
 
-            if (b.NgRatePercent > 0.0)
+            if (showDenseLabels && b.NgRatePercent > 0.0)
             {
                 var rateFt = CreateFormattedText(
                     $"{b.NgRatePercent:F1}%",
@@ -1685,8 +1702,11 @@ public sealed class ChartCanvasRenderer
         double plotW = Math.Max(50.0, w - padLeft - padRight);
         double plotH = Math.Max(50.0, h - padTop - padBottom);
 
+        double gaussianCap = spcData.Metrics.TotalCount > 0
+            ? Math.Min(1_000_000_000.0, spcData.Metrics.TotalCount * 1.08)
+            : 1_000_000_000.0;
         double scaledPeak = double.IsFinite(spcData.MaxGaussianScaledCount)
-            ? Math.Clamp(Math.Ceiling(spcData.MaxGaussianScaledCount * 1.08), 0.0, 1_000_000_000.0)
+            ? Math.Clamp(Math.Ceiling(spcData.MaxGaussianScaledCount * 1.08), 0.0, gaussianCap)
             : 0.0;
         int rawPeakY = Math.Max(spcData.MaxBinCount, (int)scaledPeak);
         int maxY = Math.Clamp(rawPeakY, 4, 1_000_000_000);

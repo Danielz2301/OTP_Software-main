@@ -114,7 +114,22 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
         CancellationToken cancellationToken = default)
     {
         var lineFilter = Utf8UnitLineFilter.CreateLineContainsFilter(utf8LineContainsFilter);
-        ReadLogTailLinesCore(state, lines, skipExisting, maxBytes, enableRolloverDrain, ref lineFilter, cancellationToken);
+        ReadLogTailLinesCore(state, lines, skipExisting, maxBytes, enableRolloverDrain, ref lineFilter, onProgress: null, onBatchLines: null, cancellationToken);
+    }
+
+    public void ReadLogTailLines(
+        LogTailState state,
+        List<string> lines,
+        bool skipExisting,
+        long maxBytes,
+        bool enableRolloverDrain,
+        ReadOnlyMemory<byte> utf8LineContainsFilter,
+        Action? onProgress,
+        Action<IReadOnlyList<string>>? onBatchLines = null,
+        CancellationToken cancellationToken = default)
+    {
+        var lineFilter = Utf8UnitLineFilter.CreateLineContainsFilter(utf8LineContainsFilter);
+        ReadLogTailLinesCore(state, lines, skipExisting, maxBytes, enableRolloverDrain, ref lineFilter, onProgress, onBatchLines, cancellationToken);
     }
 
     private static void ReadLogTailLinesCore(
@@ -124,6 +139,18 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
         long maxBytes,
         bool enableRolloverDrain,
         ref Utf8UnitLineFilter unitFilter,
+        CancellationToken cancellationToken) =>
+        ReadLogTailLinesCore(state, lines, skipExisting, maxBytes, enableRolloverDrain, ref unitFilter, onProgress: null, onBatchLines: null, cancellationToken);
+
+    private static void ReadLogTailLinesCore(
+        LogTailState state,
+        List<string> lines,
+        bool skipExisting,
+        long maxBytes,
+        bool enableRolloverDrain,
+        ref Utf8UnitLineFilter unitFilter,
+        Action? onProgress,
+        Action<IReadOnlyList<string>>? onBatchLines,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -133,6 +160,7 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
 
         var workingState = state.Clone();
         workingState.Rotated = false;
+        workingState.HadRolloverGap = false;
         workingState.DrainedFilesCount = 0;
         workingState.ErrorText = null;
         workingState.LastErrorWasNetworkIo = false;
@@ -214,6 +242,8 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
                         ref remainingBytes,
                         hasMaxBytes,
                         ref unitFilter,
+                        onProgress,
+                        onBatchLines,
                         cancellationToken,
                         out drainCompleted,
                         out hadTransientAccessError,
@@ -248,7 +278,8 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
 
                         // Bounded retries exhausted: fall forward to new active log while surfacing the error.
                         workingState.RolloverDrainRetryCount = 0;
-                        FinalizeExhaustedRolloverBlockState(lines, startCount, workingState, ref unitFilter);
+                        workingState.HadRolloverGap = true;
+                        FinalizeExhaustedRolloverBlockState(lines, Math.Min(startCount, lines.Count), workingState, ref unitFilter);
                     }
                     else
                     {
@@ -273,6 +304,10 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
                     }
                     else
                     {
+                        if (enableRolloverDrain && !skipExisting)
+                        {
+                            workingState.HadRolloverGap = true;
+                        }
                         ResetOpenBlockState(workingState, ref unitFilter);
                     }
                 }
@@ -292,7 +327,7 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
 
             if (offset < length && (!hasMaxBytes || remainingBytes > 0))
             {
-                offset = ReadStreamLines(fs, offset, length, hasMaxBytes ? remainingBytes : 0, workingState.PendingLineBuffer, lines, ref unitFilter, cancellationToken: cancellationToken);
+                offset = ReadStreamLines(fs, offset, length, hasMaxBytes ? remainingBytes : 0, workingState.PendingLineBuffer, lines, ref unitFilter, onProgress: onProgress, onBatchLines: onBatchLines, cancellationToken: cancellationToken);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -318,9 +353,10 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
         }
         catch (OperationCanceledException)
         {
-            if (lines.Count > startCount)
+            int safeStart = Math.Min(startCount, lines.Count);
+            if (lines.Count > safeStart)
             {
-                lines.RemoveRange(startCount, lines.Count - startCount);
+                lines.RemoveRange(safeStart, lines.Count - safeStart);
             }
             unitFilter = savedUnitFilter;
             throw;
@@ -328,12 +364,14 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
         catch (Exception ex)
         {
             state.Rotated = false;
+            state.HadRolloverGap = false;
             state.DrainedFilesCount = 0;
             state.ErrorText = ex.Message;
             state.LastErrorWasNetworkIo = IsSmbNetworkIoError(ex);
-            if (lines.Count > startCount)
+            int safeStart = Math.Min(startCount, lines.Count);
+            if (lines.Count > safeStart)
             {
-                lines.RemoveRange(startCount, lines.Count - startCount);
+                lines.RemoveRange(safeStart, lines.Count - safeStart);
             }
             unitFilter = savedUnitFilter;
         }
@@ -434,6 +472,15 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
         List<UnitRecord> units,
         bool skipExisting = false,
         long maxBytes = 0,
+        CancellationToken cancellationToken = default) =>
+        ReadLogTailUnits(state, units, skipExisting, maxBytes, onProgress: null, cancellationToken);
+
+    public int ReadLogTailUnits(
+        LogTailState state,
+        List<UnitRecord> units,
+        bool skipExisting,
+        long maxBytes,
+        Action? onProgress,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -448,7 +495,7 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
 
         try
         {
-            ReadLogTailLinesCore(workingState, lines, skipExisting: skipExisting, maxBytes: maxBytes, enableRolloverDrain: true, ref unitFilter, cancellationToken: cancellationToken);
+            ReadLogTailLinesCore(workingState, lines, skipExisting: skipExisting, maxBytes: maxBytes, enableRolloverDrain: true, ref unitFilter, onProgress: onProgress, onBatchLines: null, cancellationToken: cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
             if (lines.Count > 0)
@@ -645,6 +692,8 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
                     if (!string.IsNullOrEmpty(pinned.OpenError))
                     {
                         MergeErrorState(workingState, pinned.OpenError, pinned.OpenErrorWasNetworkIo);
+                        workingState.InBlock = false;
+                        workingState.BlockLines.Clear();
                         continue;
                     }
 
@@ -673,22 +722,27 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
 
                     workingState.NextIndex = archiveState.NextIndex;
                     workingState.DroppedBlocks += archiveState.DroppedBlocks;
-                    workingState.InBlock = archiveState.InBlock;
-                    workingState.BlockLines.Clear();
-                    if (archiveState.BlockLines.Count > 0)
-                    {
-                        workingState.BlockLines.AddRange(archiveState.BlockLines);
-                    }
 
                     if (string.IsNullOrEmpty(archiveState.ErrorText) && archiveState.Initialized)
                     {
+                        workingState.InBlock = archiveState.InBlock;
+                        workingState.BlockLines.Clear();
+                        if (archiveState.BlockLines.Count > 0)
+                        {
+                            workingState.BlockLines.AddRange(archiveState.BlockLines);
+                        }
                         workingState.LoadedTotalBytes += archiveState.FileLength;
                         workingState.LoadedFilesCount++;
                         onProgress?.Invoke();
                     }
-                    else if (!string.IsNullOrEmpty(archiveState.ErrorText))
+                    else
                     {
-                        MergeErrorState(workingState, archiveState.ErrorText, archiveState.LastErrorWasNetworkIo);
+                        workingState.InBlock = false;
+                        workingState.BlockLines.Clear();
+                        if (!string.IsNullOrEmpty(archiveState.ErrorText))
+                        {
+                            MergeErrorState(workingState, archiveState.ErrorText, archiveState.LastErrorWasNetworkIo);
+                        }
                     }
                 }
                 else
@@ -699,6 +753,8 @@ public sealed partial class LogTailReaderService(ILogParserService? parser = nul
                         if (!string.IsNullOrEmpty(pinned.OpenError))
                         {
                             MergeErrorState(workingState, pinned.OpenError, pinned.OpenErrorWasNetworkIo);
+                            workingState.InBlock = false;
+                            workingState.BlockLines.Clear();
                             continue;
                         }
 

@@ -1443,10 +1443,12 @@ public sealed partial class StatisticsService
         double min = metrics.Min;
         double max = metrics.Max;
         double dataSpan = max - min;
+        double magnitudeScale = Math.Max(1.0, Math.Max(Math.Abs(min), Math.Abs(max)));
 
         double histMin;
         double histMax;
-        bool degenerateSpan = double.IsFinite(dataSpan) && dataSpan <= Math.Max(1e-12, targetBins * 1e-12);
+        bool degenerateSpan = double.IsFinite(dataSpan) &&
+            dataSpan <= Math.Max(1e-10, targetBins * 1e-11) * magnitudeScale;
         if (degenerateSpan)
         {
             ApplyOverflowSafeDegenerateBounds(min, max, resolvedLsl, resolvedUsl, out histMin, out histMax);
@@ -1464,7 +1466,7 @@ public sealed partial class StatisticsService
         if (double.IsFinite(histSpan))
         {
             binWidth = histSpan / targetBins;
-            if (binWidth <= 1e-12 || !double.IsFinite(binWidth))
+            if (binWidth <= Math.Max(1e-12, magnitudeScale * 1e-11) || !double.IsFinite(binWidth))
             {
                 degenerateSpan = true;
                 ApplyOverflowSafeDegenerateBounds(min, max, resolvedLsl, resolvedUsl, out histMin, out histMax);
@@ -1660,66 +1662,34 @@ public sealed partial class StatisticsService
                 plotMaxX = 1.0;
             }
 
-            // Compute smooth Gaussian bell curve coordinate points across [plotMinX, plotMaxX]
+            // Compute expected Gaussian bin counts via CDF integration (always bounded within [0, N]) and adaptive bell sampling.
             var gaussianPoints = new List<GaussianCurvePoint>();
             double maxGaussScaled = 0.0;
 
-            if (metrics.StdDev > 1e-12 && double.IsFinite(metrics.StdDev))
+            if (!degenerateSpan && metrics.StdDev > 1e-12 && double.IsFinite(metrics.StdDev))
             {
-                const int curveSamples = 80;
-                double scaleFactor = metrics.TotalCount * binWidth;
-                double curveSpan = plotMaxX - plotMinX;
-                bool useHalfStepping = !double.IsFinite(curveSpan);
-                double stepX = useHalfStepping
-                    ? (((plotMaxX * 0.5) - (plotMinX * 0.5)) / curveSamples)
-                    : (curveSpan / curveSamples);
+                double curveHalfBin = useScaledSpan
+                    ? halfBinWidth
+                    : (double.IsFinite(binWidth) ? binWidth * 0.5 : 0.0);
 
-                if (double.IsFinite(scaleFactor) && double.IsFinite(stepX) && stepX > 0.0)
+                if (curveHalfBin > 0.0 && double.IsFinite(curveHalfBin))
                 {
-                    bool insertedMean = false;
-                    double halfPlotMinX = plotMinX * 0.5;
-                    double halfMean = metrics.Mean * 0.5;
-
-                    for (int s = 0; s <= curveSamples; s++)
+                    var sampleXs = BuildAdaptiveGaussianSampleXs(plotMinX, plotMaxX, metrics.Mean, metrics.StdDev);
+                    for (int s = 0; s < sampleXs.Count; s++)
                     {
-                        double x;
-                        if (useHalfStepping)
-                        {
-                            double rawX = 2.0 * (halfPlotMinX + (s * stepX));
-                            x = double.IsFinite(rawX) ? Math.Clamp(rawX, plotMinX, plotMaxX) : (s == 0 ? plotMinX : plotMaxX);
-                        }
-                        else
-                        {
-                            x = plotMinX + (s * stepX);
-                        }
-
+                        double x = sampleXs[s];
                         if (!double.IsFinite(x))
                         {
                             continue;
                         }
 
-                        if (!insertedMean && x > metrics.Mean)
-                        {
-                            double meanPdf = EvaluateGaussianPdf(metrics.Mean, metrics.Mean, metrics.StdDev);
-                            double meanScaled = meanPdf * scaleFactor;
-                            if (double.IsFinite(meanPdf) && double.IsFinite(meanScaled))
-                            {
-                                if (meanScaled > maxGaussScaled) maxGaussScaled = meanScaled;
-                                gaussianPoints.Add(new GaussianCurvePoint(metrics.Mean, meanPdf, meanScaled));
-                            }
-                            insertedMean = true;
-                        }
-
-                        bool nearMean = useHalfStepping
-                            ? Math.Abs((x * 0.5) - halfMean) <= stepX * 0.01
-                            : Math.Abs(x - metrics.Mean) <= stepX * 0.01;
-                        if (nearMean)
-                        {
-                            insertedMean = true;
-                        }
-
                         double pdf = EvaluateGaussianPdf(x, metrics.Mean, metrics.StdDev);
-                        double scaled = pdf * scaleFactor;
+                        double scaled = EvaluateExpectedGaussianBinCount(
+                            x,
+                            curveHalfBin,
+                            metrics.Mean,
+                            metrics.StdDev,
+                            metrics.TotalCount);
                         if (double.IsFinite(pdf) && double.IsFinite(scaled))
                         {
                             if (scaled > maxGaussScaled)
@@ -1815,5 +1785,181 @@ public sealed partial class StatisticsService
         if (span < 50.0) return "F2";
         if (span < 500.0) return "F1";
         return "F0";
+    }
+
+    private static List<double> BuildAdaptiveGaussianSampleXs(
+        double plotMinX,
+        double plotMaxX,
+        double mean,
+        double stdDev)
+    {
+        var xs = new List<double>(84);
+        double fourHalfSigma = 4.5 * stdDev;
+        double focusMin = plotMinX;
+        double focusMax = plotMaxX;
+
+        if (double.IsFinite(fourHalfSigma))
+        {
+            double candMin = mean - fourHalfSigma;
+            double candMax = mean + fourHalfSigma;
+            if (double.IsFinite(candMin))
+            {
+                focusMin = Math.Max(plotMinX, candMin);
+            }
+            if (double.IsFinite(candMax))
+            {
+                focusMax = Math.Min(plotMaxX, candMax);
+            }
+        }
+
+        if (!(focusMax > focusMin))
+        {
+            focusMin = plotMinX;
+            focusMax = plotMaxX;
+        }
+
+        bool insertedMean = !(mean >= plotMinX && mean <= plotMaxX);
+
+        if (focusMin > plotMinX)
+        {
+            AppendRangeSampleXs(xs, plotMinX, focusMin, steps: 4, includeEnd: false, mean, ref insertedMean);
+        }
+
+        AppendRangeSampleXs(xs, focusMin, focusMax, steps: 72, includeEnd: true, mean, ref insertedMean);
+
+        if (focusMax < plotMaxX)
+        {
+            AppendRangeSampleXs(xs, focusMax, plotMaxX, steps: 4, includeEnd: true, mean, ref insertedMean);
+        }
+
+        return xs;
+    }
+
+    private static void AppendRangeSampleXs(
+        List<double> xs,
+        double rangeMin,
+        double rangeMax,
+        int steps,
+        bool includeEnd,
+        double mean,
+        ref bool insertedMean)
+    {
+        double span = rangeMax - rangeMin;
+        bool useHalfStepping = !double.IsFinite(span);
+        double step = useHalfStepping
+            ? (((rangeMax * 0.5) - (rangeMin * 0.5)) / steps)
+            : (span / steps);
+        if (!double.IsFinite(step) || step <= 0.0)
+        {
+            return;
+        }
+
+        int lastIdx = includeEnd ? steps : steps - 1;
+        double halfMin = rangeMin * 0.5;
+        double halfMean = mean * 0.5;
+
+        for (int i = 0; i <= lastIdx; i++)
+        {
+            double x = useHalfStepping
+                ? Math.Clamp(2.0 * (halfMin + (i * step)), rangeMin, rangeMax)
+                : (i == steps ? rangeMax : rangeMin + (i * step));
+
+            if (!double.IsFinite(x))
+            {
+                continue;
+            }
+
+            if (!insertedMean && x > mean)
+            {
+                if (xs.Count == 0 || mean > xs[^1])
+                {
+                    xs.Add(mean);
+                }
+                insertedMean = true;
+            }
+
+            bool nearMean = useHalfStepping
+                ? Math.Abs((x * 0.5) - halfMean) <= step * 0.01
+                : Math.Abs(x - mean) <= step * 0.01;
+            if (nearMean)
+            {
+                insertedMean = true;
+            }
+
+            if (xs.Count == 0 || x > xs[^1])
+            {
+                xs.Add(x);
+            }
+        }
+    }
+
+    private static double EvaluateExpectedGaussianBinCount(
+        double centerX,
+        double halfBinWidth,
+        double mean,
+        double stdDev,
+        int totalCount)
+    {
+        double halfSigma = stdDev * 0.5;
+        double halfWidthScaled = halfBinWidth * 0.5;
+        double halfMean = mean * 0.5;
+        double halfX = centerX * 0.5;
+
+        double lowDiff = (centerX - halfBinWidth) - mean;
+        double zLow = double.IsFinite(lowDiff)
+            ? lowDiff / stdDev
+            : ((halfX - halfWidthScaled) - halfMean) / halfSigma;
+
+        double highDiff = (centerX + halfBinWidth) - mean;
+        double zHigh = double.IsFinite(highDiff)
+            ? highDiff / stdDev
+            : ((halfX + halfWidthScaled) - halfMean) / halfSigma;
+
+        double prob = EvaluateNormalIntervalProbability(zLow, zHigh);
+        double scaled = totalCount * prob;
+        return double.IsFinite(scaled) ? Math.Clamp(scaled, 0.0, totalCount) : 0.0;
+    }
+
+    private static double EvaluateNormalIntervalProbability(double zLow, double zHigh)
+    {
+        if (!(zHigh > zLow))
+        {
+            return 0.0;
+        }
+
+        double prob = zLow >= 0.0
+            ? EvaluateStandardNormalUpperTail(zLow) - EvaluateStandardNormalUpperTail(zHigh)
+            : zHigh <= 0.0
+                ? EvaluateStandardNormalUpperTail(-zHigh) - EvaluateStandardNormalUpperTail(-zLow)
+                : 1.0 - EvaluateStandardNormalUpperTail(-zLow) - EvaluateStandardNormalUpperTail(zHigh);
+
+        return Math.Clamp(prob, 0.0, 1.0);
+    }
+
+    private static double EvaluateStandardNormalUpperTail(double nonNegativeZ)
+    {
+        if (nonNegativeZ <= 0.0)
+        {
+            return 0.5;
+        }
+
+        if (!double.IsFinite(nonNegativeZ) || nonNegativeZ > 38.0)
+        {
+            return 0.0;
+        }
+
+        // Abramowitz & Stegun 7.1.26 approximation for erfc(z / sqrt(2)).
+        const double p = 0.3275911;
+        const double a1 = 0.254829592;
+        const double a2 = -0.284496736;
+        const double a3 = 1.421413741;
+        const double a4 = -1.453152027;
+        const double a5 = 1.061405429;
+
+        double y = nonNegativeZ * 0.70710678118654752440;
+        double t = 1.0 / (1.0 + (p * y));
+        double poly = t * (a1 + (t * (a2 + (t * (a3 + (t * (a4 + (t * a5))))))));
+        double q = 0.5 * poly * Math.Exp(-(y * y));
+        return Math.Clamp(q, 0.0, 0.5);
     }
 }

@@ -453,6 +453,8 @@ public sealed partial class LogTailReaderService
         List<string> lines,
         ref Utf8UnitLineFilter unitFilter,
         bool flushIncompleteEofLine = false,
+        Action? onProgress = null,
+        Action<IReadOnlyList<string>>? onBatchLines = null,
         CancellationToken cancellationToken = default)
     {
         if (offset >= length)
@@ -526,6 +528,12 @@ public sealed partial class LogTailReaderService
                                 }
                             }
                             offset += got;
+                            if (onBatchLines is not null && lines.Count > 0)
+                            {
+                                onBatchLines(lines);
+                                lines.Clear();
+                            }
+                            onProgress?.Invoke();
                         }
                         break;
                     }
@@ -538,6 +546,12 @@ public sealed partial class LogTailReaderService
 
                     AppendUtf8BytesWithCap(pendingLineBuffer, buffer.AsSpan(0, cut), lines, ref unitFilter);
                     offset += cut;
+                    if (onBatchLines is not null && lines.Count > 0)
+                    {
+                        onBatchLines(lines);
+                        lines.Clear();
+                    }
+                    onProgress?.Invoke();
                     if (maxBytes > 0 && (offset - startOffset) >= maxBytes)
                         break;
                     continue;
@@ -579,6 +593,12 @@ public sealed partial class LogTailReaderService
                 }
 
                 offset += lf + 1;
+                if (onBatchLines is not null && lines.Count > 0)
+                {
+                    onBatchLines(lines);
+                    lines.Clear();
+                }
+                onProgress?.Invoke();
                 if (maxBytes > 0 && (offset - startOffset) >= maxBytes)
                     break;
             }

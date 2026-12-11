@@ -831,4 +831,63 @@ public sealed class SqliteAndPersistenceHardeningP3Tests : IDisposable
 
         public void Dispose() => Interlocked.Increment(ref _disposeCount);
     }
+
+    [Fact]
+    public async Task SqliteHistoryStore_QueryUnitsAndQueryUnloadRuns_UseCoveringTimestampIdIndexesWithoutTempBTreeOrDeadIndex()
+    {
+        string dir = CreateTempDir();
+        string dbPath = Path.Combine(dir, "history-plan.db");
+        var store = Track(new SqliteHistoryStore(dbPath));
+        DateTime ts = new(2026, 12, 1, 10, 0, 0, DateTimeKind.Local);
+
+        await store.UpsertUnitsAsync([CreateUnit("EQP1", ts, "P1", "PM1")]);
+        await store.UpsertUnloadRunsAsync([new UnloadRecordInfo
+        {
+            Machine = "EQP1",
+            PanelName = "P1",
+            Timestamp = ts,
+            AoiResult = "OK",
+            MesResult = "Successful"
+        }]);
+
+        using var conn = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = dbPath,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false
+        }.ToString());
+        await conn.OpenAsync();
+
+        using (var idxCmd = conn.CreateCommand())
+        {
+            idxCmd.CommandText = "SELECT name FROM sqlite_master WHERE type = 'index' AND name IN ('idx_unload_machine_panel', 'idx_unload_ts_machine', 'idx_units_ts_source');";
+            using var r = await idxCmd.ExecuteReaderAsync();
+            Assert.False(await r.ReadAsync(), "Legacy redundant/suboptimal indexes should be dropped.");
+        }
+
+        string[] plansToCheck =
+        [
+            "EXPLAIN QUERY PLAN SELECT source, timestamp_ticks, pmnt, panel_name, blu_name, errors_text, mes_result FROM units WHERE timestamp_ticks >= 1 AND source COLLATE NOCASE IN ('EQP1', 'EQP2') ORDER BY timestamp_ticks ASC, id ASC;",
+            "EXPLAIN QUERY PLAN SELECT source, timestamp_ticks, pmnt, panel_name, blu_name, errors_text, mes_result FROM units WHERE timestamp_ticks >= 1 ORDER BY timestamp_ticks DESC, id DESC LIMIT 100;",
+            "EXPLAIN QUERY PLAN SELECT machine, panel_name, timestamp_ticks, otp_total_time_ms, aoi_result, aoi_defect_code, aoi_defect_grade, aoi_workstation, aoi_takt_time, aoi_abnormal_kind, camera_log_path, otp_defect_code, otp_defect_value, test_result, roi_location, defect_codes, mes_result, mes_transaction_time, source_file, aoi_defects_json FROM unload_runs WHERE timestamp_ticks >= 1 AND machine COLLATE NOCASE IN ('EQP1', 'EQP2') ORDER BY timestamp_ticks ASC, id ASC;",
+            "EXPLAIN QUERY PLAN SELECT machine, panel_name, timestamp_ticks, otp_total_time_ms, aoi_result, aoi_defect_code, aoi_defect_grade, aoi_workstation, aoi_takt_time, aoi_abnormal_kind, camera_log_path, otp_defect_code, otp_defect_value, test_result, roi_location, defect_codes, mes_result, mes_transaction_time, source_file, aoi_defects_json FROM unload_runs WHERE timestamp_ticks >= 1 AND machine COLLATE NOCASE IN ('EQP1', 'EQP2') ORDER BY timestamp_ticks DESC, id DESC LIMIT 100;"
+        ];
+
+        foreach (string sql in plansToCheck)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            var planLines = new List<string>();
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                planLines.Add(reader.GetString(3));
+            }
+            string plan = string.Join(" | ", planLines);
+            Assert.DoesNotContain("USE TEMP B-TREE", plan, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("idx_unload_machine_panel", plan, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("SCAN units", plan, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("SCAN unload_runs", plan, StringComparison.OrdinalIgnoreCase);
+        }
+    }
 }

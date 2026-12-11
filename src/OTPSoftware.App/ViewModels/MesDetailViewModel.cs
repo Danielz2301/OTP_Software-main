@@ -34,8 +34,10 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
 
     private readonly ILocalizationService _localization;
     private readonly IAoiDefectDictionaryService _defectDictionary;
+    private readonly IReadOnlyList<CameraImageConfig>? _cameraConfigs;
     private readonly Func<DisplayRowViewModel, Task>? _openImageFolderAsync;
     private readonly Func<DisplayRowViewModel, Action<string, DialogMessageSeverity>?, CancellationToken, Task>? _openImageFolderWithFeedbackAsync;
+    private readonly Func<DisplayRowViewModel, CameraTargetSide, Action<string, DialogMessageSeverity>?, CancellationToken, Task>? _openImageFolderSideWithFeedbackAsync;
     private readonly Func<DisplayRowViewModel, CancellationToken, Task<MesDetailLoadPayload?>>? _mesFallbackLoaderAsync;
     private readonly Func<string, Task<bool>>? _clipboardWriterAsync;
 
@@ -55,7 +57,7 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
     private string _rawAoiDefectCode = string.Empty;
     private string _rawAoiDefectGrade = string.Empty;
     private string _rawDefectCodes = string.Empty;
-    private bool _activeEntryHasUnloadAoiData;
+    private bool _allowItemAoiFallback = true;
     private bool _defectCodesFromOtp;
     private bool _hasCopiedPanel;
     private bool _hasCopiedTable;
@@ -74,7 +76,8 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
         Func<DisplayRowViewModel, Task>? openImageFolderAsync = null,
         Func<DisplayRowViewModel, CancellationToken, Task<MesDetailLoadPayload?>>? mesFallbackLoaderAsync = null,
         Func<DisplayRowViewModel, Action<string, DialogMessageSeverity>?, CancellationToken, Task>? openImageFolderWithFeedbackAsync = null,
-        Func<string, Task<bool>>? clipboardWriterAsync = null)
+        Func<string, Task<bool>>? clipboardWriterAsync = null,
+        Func<DisplayRowViewModel, CameraTargetSide, Action<string, DialogMessageSeverity>?, CancellationToken, Task>? openImageFolderSideWithFeedbackAsync = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(details);
@@ -82,11 +85,12 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
         _item = item;
         _details = details;
         _ = backgroundMonitor;
-        _ = cameraConfigs;
+        _cameraConfigs = cameraConfigs;
         _localization = localizationService ?? LocalizationService.Default;
         _defectDictionary = defectDictionary ?? AoiDefectDictionaryService.Default;
         _openImageFolderAsync = openImageFolderAsync;
         _openImageFolderWithFeedbackAsync = openImageFolderWithFeedbackAsync;
+        _openImageFolderSideWithFeedbackAsync = openImageFolderSideWithFeedbackAsync;
         _mesFallbackLoaderAsync = mesFallbackLoaderAsync;
         _clipboardWriterAsync = clipboardWriterAsync;
 
@@ -118,9 +122,17 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
 
         FocusDefectCommand = new RelayCommand(param => FocusDefect(param as AoiDefectRowViewModel));
         OpenImageFolderCommand = new AsyncRelayCommand(
-            OpenImageFolderCoreAsync,
+            () => OpenImageFolderCoreAsync(requestedSide: null),
             () => CanOpenImageFolder,
             onError: ex => ErrorLoggerService.Default.LogException(ex, "MesDetailViewModel.OpenImageFolderCommand"));
+        OpenLeftImageFolderCommand = new AsyncRelayCommand(
+            () => OpenImageFolderCoreAsync(CameraTargetSide.Left),
+            () => CanOpenSplitImageFolder,
+            onError: ex => ErrorLoggerService.Default.LogException(ex, "MesDetailViewModel.OpenLeftImageFolderCommand"));
+        OpenRightImageFolderCommand = new AsyncRelayCommand(
+            () => OpenImageFolderCoreAsync(CameraTargetSide.Right),
+            () => CanOpenSplitImageFolder,
+            onError: ex => ErrorLoggerService.Default.LogException(ex, "MesDetailViewModel.OpenRightImageFolderCommand"));
         RetryMesLoadCommand = new AsyncRelayCommand(
             RetryMesLoadAsync,
             () => CanRetryMesLoad,
@@ -143,7 +155,7 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
 
     internal IAoiDefectDictionaryService DefectDictionary => _defectDictionary;
 
-    internal bool HasOpenImageFolderCallback => _openImageFolderAsync is not null || _openImageFolderWithFeedbackAsync is not null;
+    internal bool HasOpenImageFolderCallback => _openImageFolderAsync is not null || _openImageFolderWithFeedbackAsync is not null || _openImageFolderSideWithFeedbackAsync is not null;
 
     internal bool HasMesFallbackLoader => _mesFallbackLoaderAsync is not null;
 
@@ -156,8 +168,7 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
             {
                 field = value;
                 OnPropertyChanged();
-                OnPropertyChanged(nameof(CanOpenImageFolder));
-                (OpenImageFolderCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+                NotifyImageFolderCommandsCanExecuteChanged();
             }
         }
     } = string.Empty;
@@ -536,7 +547,7 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
                 return string.Empty;
             }
 
-            bool isAoiOk = (_activeEntryHasUnloadAoiData || IsMultiRun)
+            bool isAoiOk = !_allowItemAoiFallback
                 ? IsRawOkResult(_rawAoiResult)
                 : (_item.IsAoiOk || IsRawOkResult(_rawAoiResult));
             if (isAoiOk)
@@ -631,8 +642,7 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
             {
                 field = value;
                 OnPropertyChanged();
-                OnPropertyChanged(nameof(CanOpenImageFolder));
-                (OpenImageFolderCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+                NotifyImageFolderCommandsCanExecuteChanged();
             }
         }
     }
@@ -666,10 +676,35 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
         }
     } = DialogMessageSeverity.Information;
 
+    public bool HasSplitImageButtons =>
+        _cameraConfigs is { Count: >= 2 } &&
+        _openImageFolderSideWithFeedbackAsync is not null;
+
+    public bool ShowSingleImageFolderButton => !HasSplitImageButtons;
+
+    public string LeftImageFolderButtonText =>
+        _localization.Format("MesDetail_OpenSideImageFolderBtnFormat", MainViewModel.ResolveCameraSideLabel(_cameraConfigs, 0));
+
+    public string RightImageFolderButtonText =>
+        _localization.Format("MesDetail_OpenSideImageFolderBtnFormat", MainViewModel.ResolveCameraSideLabel(_cameraConfigs, 1));
+
+    public string LeftImageFolderTooltip =>
+        _localization.Format("MesDetail_OpenSideImageFolderTooltipFormat", MainViewModel.ResolveCameraSideLabel(_cameraConfigs, 0));
+
+    public string RightImageFolderTooltip =>
+        _localization.Format("MesDetail_OpenSideImageFolderTooltipFormat", MainViewModel.ResolveCameraSideLabel(_cameraConfigs, 1));
+
     public bool CanOpenImageFolder =>
         !_disposed &&
         !IsOpeningImageFolder &&
         (_openImageFolderWithFeedbackAsync is not null || _openImageFolderAsync is not null) &&
+        !string.IsNullOrWhiteSpace(PanelName) &&
+        !string.Equals(PanelName, "N/A", StringComparison.OrdinalIgnoreCase);
+
+    public bool CanOpenSplitImageFolder =>
+        !_disposed &&
+        !IsOpeningImageFolder &&
+        HasSplitImageButtons &&
         !string.IsNullOrWhiteSpace(PanelName) &&
         !string.Equals(PanelName, "N/A", StringComparison.OrdinalIgnoreCase);
 
@@ -690,6 +725,10 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
     public ICommand FocusDefectCommand { get; }
 
     public ICommand OpenImageFolderCommand { get; }
+
+    public ICommand OpenLeftImageFolderCommand { get; }
+
+    public ICommand OpenRightImageFolderCommand { get; }
 
     public ICommand RetryMesLoadCommand { get; }
 
@@ -975,7 +1014,7 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
 
     private void RefreshPanelSpatialState(bool resetSelection, MesPanelDetailRecord? entry = null)
     {
-        bool useItemSpatial = entry is null || (!entry.HasUnloadAoiData && !IsMultiRun);
+        bool useItemSpatial = AllowItemAoiFallback(entry);
         string codeToCheck = useItemSpatial
             ? (!string.IsNullOrWhiteSpace(_rawAoiDefectCode) ? _rawAoiDefectCode : _item.AoiDefectCode)
             : _rawAoiDefectCode;
@@ -1066,10 +1105,22 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private async Task OpenImageFolderCoreAsync()
+    private void NotifyImageFolderCommandsCanExecuteChanged()
     {
+        OnPropertyChanged(nameof(CanOpenImageFolder));
+        OnPropertyChanged(nameof(CanOpenSplitImageFolder));
+        (OpenImageFolderCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        (OpenLeftImageFolderCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        (OpenRightImageFolderCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+    }
+
+    private async Task OpenImageFolderCoreAsync(CameraTargetSide? requestedSide)
+    {
+        bool hasTargetCallback = requestedSide.HasValue
+            ? _openImageFolderSideWithFeedbackAsync is not null
+            : (_openImageFolderWithFeedbackAsync is not null || _openImageFolderAsync is not null);
         if (_disposed ||
-            (_openImageFolderWithFeedbackAsync is null && _openImageFolderAsync is null) ||
+            !hasTargetCallback ||
             string.IsNullOrWhiteSpace(PanelName) ||
             string.Equals(PanelName, "N/A", StringComparison.OrdinalIgnoreCase))
         {
@@ -1099,20 +1150,24 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
         IsOpeningImageFolder = true;
         try
         {
-            if (_openImageFolderWithFeedbackAsync is not null)
+            void ReportImageStatus(string message, DialogMessageSeverity severity)
             {
-                void ReportImageStatus(string message, DialogMessageSeverity severity)
+                DispatchToUiOrInline(() =>
                 {
-                    DispatchToUiOrInline(() =>
-                    {
-                        if (_disposed || windowToken.IsCancellationRequested)
-                            return;
+                    if (_disposed || windowToken.IsCancellationRequested)
+                        return;
 
-                        ImageFolderStatusSeverity = severity;
-                        ImageFolderStatusMessage = message ?? string.Empty;
-                    });
-                }
+                    ImageFolderStatusSeverity = severity;
+                    ImageFolderStatusMessage = message ?? string.Empty;
+                });
+            }
 
+            if (requestedSide is { } side && _openImageFolderSideWithFeedbackAsync is not null)
+            {
+                await _openImageFolderSideWithFeedbackAsync(_item, side, ReportImageStatus, windowToken);
+            }
+            else if (_openImageFolderWithFeedbackAsync is not null)
+            {
                 await _openImageFolderWithFeedbackAsync(_item, ReportImageStatus, windowToken);
             }
             else if (_openImageFolderAsync is not null)
@@ -1141,7 +1196,7 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
             DispatchToUiOrInline(() =>
             {
                 IsOpeningImageFolder = false;
-                (OpenImageFolderCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+                NotifyImageFolderCommandsCanExecuteChanged();
             });
         }
     }
@@ -1307,7 +1362,7 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
         if (IsRawNgAoi() && TryApplyDefectCodesSource(_rawAoiDefectCode))
             return;
 
-        bool allowItemAoiFallback = entry is null || (!entry.HasUnloadAoiData && !IsMultiRun);
+        bool allowItemAoiFallback = AllowItemAoiFallback(entry);
         if (allowItemAoiFallback && (_item.IsAoiNg || IsRawNgAoi()) && TryApplyDefectCodesSource(_item.AoiDefectCode))
             return;
 
@@ -1445,10 +1500,14 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
             : fallback;
     }
 
+    private bool AllowItemAoiFallback(MesPanelDetailRecord? entry) =>
+        entry is null ||
+        (!entry.HasUnloadAoiData && (!IsMultiRun || SelectedRunIndex == _details.Count - 1));
+
     private void ApplyAoiMetadata(MesPanelDetailRecord? entry)
     {
-        bool useItemAoiFallback = entry is null || (!entry.HasUnloadAoiData && !IsMultiRun);
-        _activeEntryHasUnloadAoiData = entry?.HasUnloadAoiData ?? false;
+        bool useItemAoiFallback = AllowItemAoiFallback(entry);
+        _allowItemAoiFallback = useItemAoiFallback;
 
         string workStation = !string.IsNullOrWhiteSpace(entry?.WorkStation)
             ? entry.WorkStation.Trim()
@@ -1495,7 +1554,7 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
     {
         if (string.IsNullOrEmpty(_rawAoiResult) && string.IsNullOrEmpty(_rawAoiDefectCode))
         {
-            if (!(_activeEntryHasUnloadAoiData || IsMultiRun) &&
+            if (_allowItemAoiFallback &&
                 !string.IsNullOrWhiteSpace(_item.AoiStatusText) &&
                 !string.Equals(_item.AoiStatusText.Trim(), "-", StringComparison.Ordinal))
             {
@@ -1668,6 +1727,10 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(NgFilterLabel));
         OnPropertyChanged(nameof(ParameterCountSummary));
         OnPropertyChanged(nameof(SpatialEmptyStateMessage));
+        OnPropertyChanged(nameof(LeftImageFolderButtonText));
+        OnPropertyChanged(nameof(RightImageFolderButtonText));
+        OnPropertyChanged(nameof(LeftImageFolderTooltip));
+        OnPropertyChanged(nameof(RightImageFolderTooltip));
         NotifyAbnormalBadgeState();
     }
 
@@ -1867,9 +1930,8 @@ public sealed class MesDetailViewModel : ViewModelBase, IDisposable
         Interlocked.Increment(ref _loadGeneration);
         CancelAndDisposeCtsSafe(_windowCts);
         CancelCtsOnly(Interlocked.Exchange(ref _mesFallbackCts, null));
-        OnPropertyChanged(nameof(CanOpenImageFolder));
+        NotifyImageFolderCommandsCanExecuteChanged();
         OnPropertyChanged(nameof(CanRetryMesLoad));
-        (OpenImageFolderCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (RetryMesLoadCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
 }

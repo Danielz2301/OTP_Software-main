@@ -285,4 +285,42 @@ public sealed class SpcAndCanvasCrashP0Tests
             Assert.True(double.IsFinite(pt.ScaledCount));
         }
     }
+
+    [Fact]
+    public void GetSpcHistogramData_OutlierDoesNotExplodeGaussianPeak_DegenerateSkipsCurve_AndDenseBellOnWideSpec()
+    {
+        var service = new StatisticsService();
+
+        // 1. 20,000 normal White_Lv samples + 1 outlier -> binWidth >> sigma must NOT blow Gaussian peak past N
+        var outlierSamples = new List<double>(20_001);
+        for (int i = 0; i < 20_000; i++)
+        {
+            outlierSamples.Add(345.0 + (i % 11));
+        }
+        outlierSamples.Add(50000.0);
+
+        SpcHistogramData outlierHist = service.GetSpcHistogramData(outlierSamples, parameterName: "White_Lv");
+        Assert.True(
+            outlierHist.MaxGaussianScaledCount <= outlierHist.Metrics.TotalCount,
+            $"Gaussian peak {outlierHist.MaxGaussianScaledCount} must never exceed N ({outlierHist.Metrics.TotalCount}).");
+        Assert.All(outlierHist.GaussianPoints, pt => Assert.True(pt.ScaledCount <= outlierHist.Metrics.TotalCount));
+
+        // 2. Degenerate floating-point noise span [1.0, 1.0 + 2e-11] -> skip Gaussian curve cleanly
+        SpcHistogramData degenerateHist = service.GetSpcHistogramData([1.0, 1.0 + 2e-11], parameterName: "White_Lv");
+        Assert.Empty(degenerateHist.GaussianPoints);
+        Assert.Equal(0.0, degenerateHist.MaxGaussianScaledCount);
+
+        // 3. Narrow Flk distribution (1.5 +- 0.2) with wide spec (USL = 30.0) -> bell region +/-3 sigma must be densely sampled
+        var flkSamples = new List<double>(500);
+        for (int i = 0; i < 500; i++)
+        {
+            flkSamples.Add(1.5 + (((i % 21) - 10) * 0.02));
+        }
+
+        SpcHistogramData flkHist = service.GetSpcHistogramData(flkSamples, parameterName: "Flk", lsl: 0.0, usl: 30.0);
+        double loBell = flkHist.Metrics.Mean - (3.0 * flkHist.Metrics.StdDev);
+        double hiBell = flkHist.Metrics.Mean + (3.0 * flkHist.Metrics.StdDev);
+        int pointsInBell = flkHist.GaussianPoints.Count(pt => pt.X >= loBell && pt.X <= hiBell);
+        Assert.True(pointsInBell >= 20, $"Expected >= 20 Gaussian samples within +/-3 sigma for wide-spec Flk, got {pointsInBell}.");
+    }
 }

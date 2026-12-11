@@ -573,6 +573,158 @@ public sealed class ChartSpcAndRendererP3Tests : IDisposable
         });
     }
 
+    [Fact]
+    public async Task ChartCanvasRenderer_HourlyTrend15DaysAndToday_NeverOverlapsBarsOrXAxisLabels()
+    {
+        await WpfStaTestHelper.RunAsync(() =>
+        {
+            var (_, canvas) = CreateChartHost(900.0, 500.0);
+            var renderer = new ChartCanvasRenderer();
+            DateTime start = new(2026, 11, 20, 0, 0, 0);
+
+            var buckets15Days = Enumerable.Range(0, 360)
+                .Select(i => new HourlyThroughputBucket
+                {
+                    HourStart = start.AddHours(i),
+                    HourLabel = start.AddHours(i).ToString("MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    TotalCount = 100,
+                    OkCount = 95,
+                    NgCount = 5,
+                    NgRatePercent = 5.0,
+                    FpyPercent = 95.0
+                })
+                .ToArray();
+
+            var snap15 = new ChartRenderSnapshot
+            {
+                Mode = ChartDisplayMode.HourlyTrend,
+                ZoomFactor = 1.0,
+                IsEmpty = false,
+                HourlyData = new HourlyTrendData
+                {
+                    Buckets = buckets15Days,
+                    TotalUnits = 36_000,
+                    TotalOk = 34_200,
+                    TotalNg = 1_800,
+                    MaxHourlyTotal = 100,
+                    MaxNgRatePercent = 5.0,
+                    ShiftLabel = "ALL"
+                },
+                HourlyLabels = new ChartHourlyLabels("Throughput", "NG %", "Hour")
+            };
+
+            renderer.RenderSnapshot(canvas, snap15, attachInteractiveHandlers: false);
+            var host = Assert.IsType<ChartVisualHost>(Assert.Single(canvas.Children));
+            var dv = (DrawingVisual)VisualTreeHelper.GetChild(host, 0);
+            var okBars = new List<Rect>();
+            var xLabels = new List<Rect>();
+            CollectHourlyBarsAndLabels(VisualTreeHelper.GetDrawing(dv), plotBottomY: 500.0 - 54.0, okBars, xLabels);
+
+            Assert.Equal(360, okBars.Count);
+            double slotW = (900.0 - 60.0 - 60.0) / 360.0;
+            for (int i = 0; i < okBars.Count; i++)
+            {
+                Assert.True(okBars[i].Width < slotW, $"Bar width {okBars[i].Width:F2} must be < slotW {slotW:F2}.");
+                if (i > 0)
+                {
+                    Assert.True(okBars[i - 1].Right <= okBars[i].Left + 0.05, $"Adjacent 15-day bars {i - 1} and {i} overlap.");
+                }
+            }
+
+            AssertXAxisLabelsDoNotOverlap(xLabels);
+            var plotAreaGlyphs = new List<Rect>();
+            CollectPlotAreaGlyphs(VisualTreeHelper.GetDrawing(dv), padTop: 38.0, plotBottomY: 500.0 - 54.0, plotLeft: 60.0, plotRight: 900.0 - 60.0, plotAreaGlyphs);
+            Assert.Empty(plotAreaGlyphs);
+
+            // Also verify 25-bucket Today preset skips overlapping X-axis labels cleanly
+            var bucketsToday = buckets15Days.Take(25).ToArray();
+            renderer.RenderSnapshot(
+                canvas,
+                snap15 with { HourlyData = snap15.HourlyData! with { Buckets = bucketsToday } },
+                attachInteractiveHandlers: false);
+            var xLabelsToday = new List<Rect>();
+            CollectHourlyBarsAndLabels(VisualTreeHelper.GetDrawing(dv), plotBottomY: 500.0 - 54.0, [], xLabelsToday);
+            AssertXAxisLabelsDoNotOverlap(xLabelsToday);
+        });
+    }
+
+    private static void AssertXAxisLabelsDoNotOverlap(List<Rect> xLabels)
+    {
+        // Sort bottom-row tick labels (exclude centered axis title below X ticks) by X.
+        var tickRow = xLabels
+            .Where(r => r.Y < 500.0 - 30.0)
+            .OrderBy(r => r.Left)
+            .ToList();
+        Assert.NotEmpty(tickRow);
+        for (int i = 1; i < tickRow.Count; i++)
+        {
+            Assert.True(
+                tickRow[i - 1].Right <= tickRow[i].Left + 0.5,
+                $"X-axis tick labels {i - 1} ({tickRow[i - 1]}) and {i} ({tickRow[i]}) overlap.");
+        }
+    }
+
+    private static void CollectHourlyBarsAndLabels(
+        Drawing? drawing,
+        double plotBottomY,
+        List<Rect> okBars,
+        List<Rect> xLabels)
+    {
+        if (drawing is DrawingGroup dg)
+        {
+            // Keep multi-run FormattedText output (one DrawingGroup of GlyphRunDrawings per DrawText call) as one label box.
+            if (dg.Children.Count > 0 &&
+                dg.Children.All(static c => c is GlyphRunDrawing) &&
+                dg.Bounds.Y >= plotBottomY)
+            {
+                xLabels.Add(dg.Bounds);
+                return;
+            }
+
+            foreach (Drawing child in dg.Children)
+            {
+                CollectHourlyBarsAndLabels(child, plotBottomY, okBars, xLabels);
+            }
+        }
+        else if (drawing is GeometryDrawing gd &&
+                 gd.Brush is SolidColorBrush sb &&
+                 sb.Color == Color.FromRgb(0x10, 0xB9, 0x81) &&
+                 gd.Geometry is not null)
+        {
+            okBars.Add(gd.Geometry.Bounds);
+        }
+        else if (drawing is GlyphRunDrawing grd &&
+                 grd.Bounds.Y >= plotBottomY)
+        {
+            xLabels.Add(grd.Bounds);
+        }
+    }
+
+    private static void CollectPlotAreaGlyphs(
+        Drawing? drawing,
+        double padTop,
+        double plotBottomY,
+        double plotLeft,
+        double plotRight,
+        List<Rect> result)
+    {
+        if (drawing is DrawingGroup dg)
+        {
+            foreach (Drawing child in dg.Children)
+            {
+                CollectPlotAreaGlyphs(child, padTop, plotBottomY, plotLeft, plotRight, result);
+            }
+        }
+        else if (drawing is GlyphRunDrawing grd &&
+                 grd.Bounds.Top >= padTop - 20.0 &&
+                 grd.Bounds.Bottom <= plotBottomY &&
+                 grd.Bounds.Left >= plotLeft &&
+                 grd.Bounds.Right <= plotRight)
+        {
+            result.Add(grd.Bounds);
+        }
+    }
+
     private sealed class StubDialogService : IDialogService
     {
         public string? ShowOpenFileDialog(string title, string filter, string? initialDirectory = null) => null;

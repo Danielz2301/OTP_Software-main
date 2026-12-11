@@ -75,5 +75,7 @@ public interface IMesDetailService
         int maxBytes = 8 * 1024 * 1024,
         CancellationToken cancellationToken = default) =>
         ExtractPanelRecordsInWindow(mesLogPath, startTime, endTime, maxRotatedFiles, maxBytes, cancellationToken);
+
+    void ClearSpcScanCache() { }
 }
 

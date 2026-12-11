@@ -333,7 +333,8 @@ public sealed record TailCheckpointSnapshot(
     string FirstLineFingerprint,
     int SafeCheckpointTailSampleLength,
     ulong SafeCheckpointTailFingerprint,
-    string? ErrorText);
+    string? ErrorText,
+    bool HadRolloverGap = false);
 
 /// <summary>
 /// Stateful tracker for non-locking SMB tail reading of an active OTP_1.log file.
@@ -355,6 +356,7 @@ public sealed class LogTailState
         public bool SkipFirst;
         public bool InBlock;
         public bool Rotated;
+        public bool HadRolloverGap;
         public string? ErrorText;
         public bool LastErrorWasNetworkIo;
     }
@@ -391,6 +393,7 @@ public sealed class LogTailState
     public bool InBlock { get => _io.InBlock; set => _io.InBlock = value; }
     public List<string> BlockLines { get; } = [];
     public bool Rotated { get => _io.Rotated; set => _io.Rotated = value; }
+    public bool HadRolloverGap { get => _io.HadRolloverGap; set => _io.HadRolloverGap = value; }
     public string? ErrorText { get => _io.ErrorText; set => _io.ErrorText = value; }
     public bool LastErrorWasNetworkIo { get => _io.LastErrorWasNetworkIo; set => _io.LastErrorWasNetworkIo = value; }
     public int DroppedBlocks { get => _metrics.DroppedBlocks; set => _metrics.DroppedBlocks = value; }
@@ -463,6 +466,7 @@ public sealed class LogTailState
         _fingerprints.FirstLineFingerprint,
         _fingerprints.SafeCheckpointTailSampleLength,
         _fingerprints.SafeCheckpointTailFingerprint,
-        overrideErrorText ?? _io.ErrorText);
+        overrideErrorText ?? _io.ErrorText,
+        _io.HadRolloverGap);
 }
 
